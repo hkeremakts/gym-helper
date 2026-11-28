@@ -328,6 +328,9 @@ public static partial class Api
         using (SqlTransaction t = q.C.BeginTransaction())
         {
             CheckOwnExercises(q, t, exIds);
+            if (Db.Scalar(q.C, t, "SELECT 1 FROM templates WHERE name = @n AND archived = 0 AND user_id = @u AND id <> @id",
+                    Db.P("@n", name), PU(q), Db.P("@id", id ?? 0)) != null)
+                throw new ApiException(409, "That name is already in use.");
             int tid;
             if (id != null && id.Value > 0)
             {
