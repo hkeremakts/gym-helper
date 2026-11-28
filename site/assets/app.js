@@ -65,7 +65,7 @@
       sec_account: 'Hesap', logged_in_as: '{u} olarak giriş yapıldı', change_pin: 'PIN’i değiştir', new_pin: 'Yeni PIN', pin_changed: 'PIN değiştirildi',
       add_device: 'Başka bir cihaz ekle', add_device_help: 'Bu bağlantıyı diğer cihazda aç. 24 saat geçerli, tek kullanımlık.',
       copy_link: 'Bağlantıyı kopyala', link_copied: 'Bağlantı kopyalandı', valid_until: '{when} kadar geçerli',
-      sessions: 'Giriş yapılmış cihazlar', logout: 'Çıkış yap', logout_all: 'Her yerden çıkış yap', logout_all_q: 'Bu cihaz dahil tüm cihazlardan çıkış yapılsın mı?',
+      sessions: 'Giriş yapılmış cihazlar', logout: 'Çıkış yap', logout_all: 'Her yerden çıkış yap', logout_all_q: 'Bu cihaz dahil tüm cihazlardan çıkış yapılsın mı?', logout_q: 'Bu cihazda çıkış yapılsın mı? Tekrar girmek için kullanıcı adın ve PIN’in gerekecek.',
       sec_users: 'Kullanıcılar', invite_btn: '+ Davet bağlantısı', invite_help: 'Bağlantıyı davet ettiğin kişiye gönder. 7 gün geçerli, tek kullanımlık.',
       pending_invites: 'Bekleyen davetler', revoke: 'İptal et', no_username: '(kullanıcı adı seçilmedi)', owner_tag: 'sahip', user_workouts: '{n} antrenman', login_wrong: 'Kullanıcı adı ya da PIN yanlış.', ai_in_n: '{n} antrenmanda', ai_keep_each: 'Her birini ayrı, kendi hareketim olarak bırak', login_locked: 'Çok fazla yanlış PIN. {n} dakika sonra tekrar dene.',
       locked_warn: 'Çok fazla yanlış PIN denemesi', unlock: 'Kilidi aç', recovery: 'Kurtarma bağlantısı',
@@ -145,7 +145,7 @@
       sec_account: 'Account', logged_in_as: 'Logged in as {u}', change_pin: 'Change PIN', new_pin: 'New PIN', pin_changed: 'PIN changed',
       add_device: 'Add another device', add_device_help: 'Open this link on the other device. Valid 24 hours, works once.',
       copy_link: 'Copy link', link_copied: 'Link copied', valid_until: 'valid until {when}',
-      sessions: 'Logged-in devices', logout: 'Log out', logout_all: 'Log out everywhere', logout_all_q: 'Log out on all devices, including this one?',
+      sessions: 'Logged-in devices', logout: 'Log out', logout_all: 'Log out everywhere', logout_all_q: 'Log out on all devices, including this one?', logout_q: 'Log out on this device? You’ll need your username and PIN to get back in.',
       sec_users: 'Users', invite_btn: '+ Invite link', invite_help: 'Send the link to the person you invite. Valid 7 days, works once.',
       pending_invites: 'Pending invites', revoke: 'Revoke', no_username: '(no username yet)', owner_tag: 'owner', user_workouts: '{n} workouts', login_wrong: 'Username or PIN is wrong.', ai_in_n: 'in {n} workouts', ai_keep_each: 'Keep each as my own, separate exercise', login_locked: 'Too many wrong PINs. Try again in {n} minutes.',
       locked_warn: 'Too many wrong PIN attempts', unlock: 'Unlock', recovery: 'Recovery link',
@@ -1608,21 +1608,32 @@
     });
     sec.appendChild(list);
 
-    // log out
-    var out = h('div', { class: 'row section' },
-      h('button', { class: 'btn small', type: 'button', onclick: function () {
-        leave('logout');
-      } }, t('logout')),
-      h('button', { class: 'btn small danger', type: 'button', onclick: function () { st.confirmLogoutAll = true; render(); } }, t('logout_all')));
-    sec.appendChild(out);
-    if (st.confirmLogoutAll) {
-      sec.appendChild(h('div', { class: 'confirm', style: 'margin-top:8px' }, h('span', { style: 'flex:1', text: t('logout_all_q') }),
-        h('button', { class: 'btn small danger', type: 'button', onclick: function () {
-          leave('logout-all');
-        } }, t('logout_all')),
-        h('button', { class: 'btn small', type: 'button', onclick: function () { st.confirmLogoutAll = false; render(); } }, t('cancel'))));
+    // log out (both ask first)
+    function askLeave(route, question, okLabel) {
+      if (S.queue.length) { toast(t('not_synced', { n: S.queue.length }), true); return; }
+      confirmDialog(question, okLabel, function () { leave(route); });
     }
+    sec.appendChild(h('div', { class: 'row section' },
+      h('button', { class: 'btn small', type: 'button', onclick: function () { askLeave('logout', t('logout_q'), t('logout')); } }, t('logout')),
+      h('button', { class: 'btn small danger', type: 'button', onclick: function () { askLeave('logout-all', t('logout_all_q'), t('logout_all')); } }, t('logout_all'))));
     return sec;
+  }
+
+  // A small "are you sure?" popup. Cancel has focus, so Enter or a stray tap does not confirm.
+  function confirmDialog(text, okLabel, onOk) {
+    var dlg = h('dialog', { class: 'dialog' });
+    if (typeof dlg.showModal !== 'function') { if (window.confirm(text)) onOk(); return; }
+    var cancel = h('button', { class: 'btn', type: 'button' }, t('cancel'));
+    var ok = h('button', { class: 'btn danger', type: 'button' }, okLabel);
+    dlg.appendChild(h('div', { class: 'dialog-body' }, h('p', { class: 'dialog-text', text: text }), h('div', { class: 'dialog-actions' }, cancel, ok)));
+    function close() { if (dlg.open) dlg.close(); if (dlg.parentNode) dlg.parentNode.removeChild(dlg); }
+    cancel.addEventListener('click', close);
+    ok.addEventListener('click', function () { close(); onOk(); });
+    dlg.addEventListener('close', close);                                             // Esc
+    dlg.addEventListener('click', function (ev) { if (ev.target === dlg) close(); });  // tap outside
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    cancel.focus();
   }
 
   function leave(route) {

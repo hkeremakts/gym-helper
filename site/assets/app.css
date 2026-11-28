@@ -276,3 +276,13 @@ h3.sub { font-size: 0.95rem; font-weight: 650; margin: 0 0 8px; }
 .choice-title { display: block; font-weight: 650; }
 .choice-sub { display: block; margin-top: 2px; font-size: 0.85rem; color: var(--muted); }
 .choice:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- "are you sure?" popup ---- */
+.dialog {
+  border: 0; padding: 0; border-radius: 14px; background: var(--surface); color: var(--text);
+  width: min(340px, calc(100vw - 32px)); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.28);
+}
+.dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+.dialog-body { padding: 20px 18px 16px; }
+.dialog-text { margin: 0 0 18px; font-size: 1rem; line-height: 1.45; }
+.dialog-actions { display: flex; gap: 8px; justify-content: flex-end; }
