@@ -13,7 +13,7 @@
       no_templates: 'Henüz şablon yok. Dışa aktar sekmesinin altındaki Ayarlar’dan ekleyebilirsin.',
       date: 'Tarih', body_weight: 'Kilo (kg)', start_workout: 'Antrenmanı başlat',
       started_at: '{time} başladı', last_time: 'Son', next_time: 'Hedef', comment: 'Yorum', next_time_ph: 'Bir dahaki sefere hedef',
-      comment_ph: 'Nasıl geçti?', kg: 'kg', reps: 'tekrar', sec: 'sn', rest: 'dinlenme', form: 'form',
+      comment_ph: 'Nasıl geçti?', kg: 'kg', reps: 'tekrar', sec: 'sn', form: 'form',
       add_set: '+ Set', set_note_ph: 'Bu set için not', remove_set: 'Seti sil', more: 'Daha fazla',
       form_broke: 'Form bozuldu', move_up: 'Yukarı taşı', move_down: 'Aşağı taşı', remove_ex: 'Hareketi çıkar',
       add_exercise: 'Hareket ekle', add_exercise_ph: 'Hareket adı', add: 'Ekle',
@@ -46,7 +46,7 @@
       not_enrolled: 'Bu cihaz kayıtlı değil.', error: 'Hata: {msg}', offline: 'Bağlantı yok.', loading: 'Yükleniyor…',
       form_mark: '* = form bozuldu',
       ex_log_title: '# Antrenman günlüğü — {from} – {to} ({n} antrenman)', ex_duration: 'Süre: {n} dk', ex_bw: 'Kilo: {n} kg',
-      ex_rest: 'dinlenme', ex_next: 'hedef', ex_comment: 'yorum', ex_session: 'Antrenman yorumu', ex_question: 'Sorum / yorumum:',
+      ex_next: 'hedef', ex_comment: 'yorum', ex_session: 'Antrenman yorumu', ex_question: 'Sorum / yorumum:',
       mock_mode: 'Deneme modu: uydurma veriler, sunucu yok.',
       finish_first: 'Önce açık antrenmanı kaydet ya da sil.',
       bw_saved: 'Kilo kaydedildi', bw_history: 'Kilo geçmişi', bw_add: 'Kilo ekle', bw_none: 'Henüz kilo kaydı yok.',
@@ -63,7 +63,7 @@
       no_templates: 'No templates yet. Add them under Settings at the bottom of the Export tab.',
       date: 'Date', body_weight: 'Body weight (kg)', start_workout: 'Start workout',
       started_at: 'started {time}', last_time: 'Last', next_time: 'Target', comment: 'Comment', next_time_ph: 'Target for next time',
-      comment_ph: 'How did it go?', kg: 'kg', reps: 'reps', sec: 'sec', rest: 'rest', form: 'form',
+      comment_ph: 'How did it go?', kg: 'kg', reps: 'reps', sec: 'sec', form: 'form',
       add_set: '+ Set', set_note_ph: 'Note for this set', remove_set: 'Remove set', more: 'More',
       form_broke: 'Form broke', move_up: 'Move up', move_down: 'Move down', remove_ex: 'Remove exercise',
       add_exercise: 'Add exercise', add_exercise_ph: 'Exercise name', add: 'Add',
@@ -96,7 +96,7 @@
       not_enrolled: 'This device is not enrolled.', error: 'Error: {msg}', offline: 'No connection.', loading: 'Loading…',
       form_mark: '* = form broke',
       ex_log_title: '# Workout log — {from} to {to} ({n} workouts)', ex_duration: 'Duration: {n} min', ex_bw: 'Body weight: {n} kg',
-      ex_rest: 'rest', ex_next: 'next time', ex_comment: 'comment', ex_session: 'Session comment', ex_question: 'My question / comment:',
+      ex_next: 'next time', ex_comment: 'comment', ex_session: 'Session comment', ex_question: 'My question / comment:',
       mock_mode: 'Demo mode: made-up data, no server.',
       finish_first: 'Save or discard the open workout first.',
       bw_saved: 'Body weight saved', bw_history: 'Body weight history', bw_add: 'Add body weight', bw_none: 'No body weight entries yet.',
@@ -481,7 +481,7 @@
   }
 
   // ===================================================================== Log: building a draft
-  function blankSet() { return { weightKg: '', reps: '', durationSec: '', restSec: '', formBroke: false, note: '' }; }
+  function blankSet() { return { weightKg: '', reps: '', durationSec: '', formBroke: false, note: '' }; }
 
   // Weight is carried over from last time (it rarely changes); reps/duration are typed, with last time as placeholder.
   function setsFromLast(last, kind) {
@@ -528,7 +528,7 @@
             exerciseId: e.exerciseId, name: e.name, kind: e.kind, last: r.last, comment: e.comment || '', nextTarget: e.nextTarget || '',
             sets: e.sets.map(function (s) {
               return { weightKg: s.weightKg == null ? '' : fmt(s.weightKg), reps: s.reps == null ? '' : fmt(s.reps),
-                durationSec: s.durationSec == null ? '' : fmtSecs(s.durationSec), restSec: s.restSec == null ? '' : fmtSecs(s.restSec),
+                durationSec: s.durationSec == null ? '' : fmtSecs(s.durationSec),
                 formBroke: !!s.formBroke, note: s.note || '' };
             })
           };
@@ -605,7 +605,7 @@
       h('span', { text: '#' }),
       k === 0 ? h('span', { text: t('kg') }) : null,
       h('span', { text: k === 2 ? t('sec') : t('reps') }),
-      h('span', { text: t('rest') }), h('span', { text: t('form') }), h('span', { text: '' })));
+      h('span', { text: t('form') }), h('span', { text: '' })));
     ex.sets.forEach(function (s, si) { renderSetRow(sets, ex, exIndex, s, si); });
     block.appendChild(sets);
 
@@ -652,11 +652,6 @@
       'aria-label': (k === 2 ? t('sec') : t('reps')) + ' ' + (si + 1) });
     mainIn.addEventListener('input', onValue(key, mainIn));
     row.appendChild(h('div', { class: 'cell' }, mainIn, upMark));
-
-    var restIn = h('input', { class: 'input', inputmode: 'numeric', autocomplete: 'off', value: s.restSec, placeholder: 'm:ss', 'aria-label': t('rest') + ' ' + (si + 1),
-      'data-rest': exIndex + ':' + si });
-    restIn.addEventListener('input', function () { s.restSec = restIn.value; saveDraft(); });
-    row.appendChild(restIn);
 
     var formBtn = h('button', { class: 'iconbtn', type: 'button', 'aria-pressed': s.formBroke ? 'true' : 'false', 'aria-label': t('form_broke'), title: t('form_broke') }, icon('warn'));
     formBtn.addEventListener('click', function () { s.formBroke = !s.formBroke; formBtn.setAttribute('aria-pressed', s.formBroke ? 'true' : 'false'); saveDraft(); });
@@ -736,8 +731,7 @@
         var reps = ex.kind === 2 ? null : num(s.reps);
         var dur = ex.kind === 2 ? num(s.durationSec, parseSecs) : null;
         if (reps == null && dur == null) return; // empty row = not done
-        sets.push({ weightKg: ex.kind === 2 ? null : num(s.weightKg), reps: reps, durationSec: dur, restSec: num(s.restSec, parseSecs),
-          formBroke: !!s.formBroke, note: (s.note || '').trim() || null });
+        sets.push({ weightKg: ex.kind === 2 ? null : num(s.weightKg), reps: reps, durationSec: dur, formBroke: !!s.formBroke, note: (s.note || '').trim() || null });
       });
       var comment = (ex.comment || '').trim(), next = (ex.nextTarget || '').trim();
       if (!sets.length && !comment && !next) return; // skipped exercise
@@ -1023,9 +1017,7 @@
       if (meta.length) out.push(meta.join(' · '));
       w.exercises.forEach(function (e) {
         if (e.sets.some(function (s) { return s.formBroke; })) anyForm = true;
-        var rests = e.sets.filter(function (s) { return s.restSec != null; }).map(function (s) { return fmtSecs(s.restSec); });
         var line = '- ' + e.name + ': ' + (e.sets.length ? formatSets(e.sets, e.kind, { notes: true, unit: true }) : '—');
-        if (rests.length) line += ' (' + t('ex_rest') + ' ' + rests.join(', ') + ')';
         out.push(line);
         if (e.comment) out.push('  ' + t('ex_comment') + ': ' + e.comment);
         if (e.nextTarget) out.push('  ' + t('ex_next') + ': ' + e.nextTarget);

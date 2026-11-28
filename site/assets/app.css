@@ -168,9 +168,9 @@ input[type="date"].input::-webkit-datetime-edit { padding: 0; }
 .sets { margin-top: 10px; }
 .set-head, .set {
   display: grid; align-items: center; gap: 6px;
-  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 62px 36px 36px;
+  grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 36px 36px;
 }
-.set-head.k1, .set.k1, .set-head.k2, .set.k2 { grid-template-columns: 22px minmax(0, 2fr) 62px 36px 36px; }
+.set-head.k1, .set.k1, .set-head.k2, .set.k2 { grid-template-columns: 22px minmax(0, 2fr) 36px 36px; }
 .set-head { font-size: 0.75rem; color: var(--muted); padding-bottom: 2px; }
 .set + .set, .set-extra + .set { margin-top: 6px; }
 .set .idx { color: var(--muted); font-size: 0.85rem; text-align: center; }
