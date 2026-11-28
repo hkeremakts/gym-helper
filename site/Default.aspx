@@ -24,13 +24,20 @@
 <meta name="theme-color" content="#f6f6f3" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#151614" media="(prefers-color-scheme: dark)">
 <title>Gym</title>
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Gym">
 <link rel="stylesheet" href="/assets/app.css?v=<%= V("assets/app.css") %>">
 </head>
 <body>
 <div id="app" class="app">
   <div class="head">
     <header class="topbar">
-      <h1 id="view-title" class="topbar-title">Gym</h1>
+      <div class="brand">
+        <img class="brand-logo" src="/assets/logo.svg" width="28" height="28" alt="">
+        <h1 id="view-title" class="topbar-title">Gym</h1>
+      </div>
       <div class="lang" role="group" aria-label="Language">
         <button type="button" data-lang="tr">TR</button>
         <button type="button" data-lang="en">EN</button>
