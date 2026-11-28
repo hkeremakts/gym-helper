@@ -1951,12 +1951,6 @@
     var nSets = 0; p.workouts.forEach(function (w) { w.exercises.forEach(function (e) { nSets += e.sets.length; }); });
     var prev = h('div', { class: 'section stack' }, h('h3', { class: 'sub', text: t('ai_step3') }),
       h('p', { class: 'notice', text: t('ai_summary', { n: p.workouts.length, s: nSets, from: dates[0], to: dates[dates.length - 1] }) + (p.skipped ? ' · ' + t('ai_skipped', { n: p.skipped }) : '') }));
-    if (p.warnings.length) {
-      var wl = h('ul', { class: 'small warn-list' });
-      p.warnings.forEach(function (w) { wl.appendChild(h('li', { text: w })); });
-      prev.appendChild(h('div', null, h('p', { class: 'small', style: 'font-weight:650', text: t('ai_warnings') }), wl));
-    }
-
     // exercise matching: one row per exercise, however many spellings point to it
     var rows = mappingRows(o);
     prev.appendChild(h('p', { class: 'small', style: 'font-weight:650;margin-top:8px', text: t('ai_mapping') }));
@@ -1985,6 +1979,12 @@
       ml.appendChild(row);
     });
     prev.appendChild(ml);
+
+    if (p.warnings.length) {
+      var wl = h('ul', { class: 'small warn-list' });
+      p.warnings.forEach(function (w) { wl.appendChild(h('li', { text: w })); });
+      prev.appendChild(h('div', null, h('p', { class: 'small', style: 'font-weight:650;margin-top:8px', text: t('ai_warnings') }), wl));
+    }
 
     // samples
     prev.appendChild(h('p', { class: 'small', style: 'font-weight:650;margin-top:8px', text: t('ai_sample') }));
