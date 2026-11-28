@@ -34,22 +34,23 @@
 </head>
 <body>
 <div id="app" class="app">
-  <header class="topbar">
-    <h1 id="view-title" class="topbar-title">Gym</h1>
-    <div class="lang" role="group" aria-label="Language">
-      <button type="button" data-lang="tr">TR</button>
-      <button type="button" data-lang="en">EN</button>
-    </div>
-  </header>
+  <div class="head">
+    <header class="topbar">
+      <h1 id="view-title" class="topbar-title">Gym</h1>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="tr">TR</button>
+        <button type="button" data-lang="en">EN</button>
+      </div>
+    </header>
+    <nav class="tabbar" aria-label="Sections">
+      <button type="button" data-tab="log"></button>
+      <button type="button" data-tab="history"></button>
+      <button type="button" data-tab="stats"></button>
+      <button type="button" data-tab="export"></button>
+    </nav>
+  </div>
   <div id="banner" class="banner" hidden></div>
   <main id="main" class="main" tabindex="-1"></main>
-  <div id="restbar" class="restbar" hidden></div>
-  <nav class="tabbar" aria-label="Sections">
-    <button type="button" data-tab="log"></button>
-    <button type="button" data-tab="history"></button>
-    <button type="button" data-tab="stats"></button>
-    <button type="button" data-tab="export"></button>
-  </nav>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="/assets/app.js?v=<%= V("assets/app.js") %>"></script>

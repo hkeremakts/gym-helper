@@ -24,7 +24,6 @@
       not_synced: '{n} antrenman henüz gönderilmedi.', retry: 'Tekrar dene', synced: 'Bekleyen antrenmanlar gönderildi',
       save_as_template: 'Şablon olarak kaydet', template_name: 'Şablon adı', save: 'Kaydet',
       just_saved_custom: 'Özel antrenman kaydedildi. Şablon olarak saklamak ister misin?', dismiss: 'Kapat',
-      rest_start: 'Dinlenmeyi başlat', rest_stop: 'Durdur', rest_label: 'Dinlenme',
       nothing_to_save: 'Kaydedilecek set yok. En az bir sete tekrar ya da süre gir.',
       bad_number: '“{v}” bir sayı değil.', editing: 'Düzenleniyor', back: '← Geri',
       history_empty: 'Henüz kayıtlı antrenman yok.', load_more: 'Daha fazla yükle', edit: 'Düzenle', delete: 'Sil',
@@ -75,7 +74,6 @@
       not_synced: '{n} workout(s) not synced yet.', retry: 'Retry', synced: 'Waiting workouts were sent',
       save_as_template: 'Save as template', template_name: 'Template name', save: 'Save',
       just_saved_custom: 'Custom workout saved. Keep it as a template?', dismiss: 'Dismiss',
-      rest_start: 'Start rest', rest_stop: 'Stop', rest_label: 'Rest',
       nothing_to_save: 'Nothing to save. Enter reps or a duration for at least one set.',
       bad_number: '“{v}” is not a number.', editing: 'Editing', back: '← Back',
       history_empty: 'No workouts saved yet.', load_more: 'Load more', edit: 'Edit', delete: 'Delete',
@@ -325,7 +323,6 @@
       b.setAttribute('aria-pressed', b.getAttribute('data-lang') === lang ? 'true' : 'false');
     });
     renderBanner();
-    renderRestBar();
   }
 
   function renderBanner() {
@@ -505,7 +502,7 @@
   function startWorkout(templateId, date, bw) {
     var base = {
       clientId: uuid(), id: null, date: date, templateId: templateId, templateName: null,
-      startedAt: new Date().toISOString(), bodyWeightKg: bw == null ? '' : fmt(bw), comment: '', exercises: [], restStart: null, lastDone: null
+      startedAt: new Date().toISOString(), bodyWeightKg: bw == null ? '' : fmt(bw), comment: '', exercises: []
     };
     if (!templateId) { S.draft = base; saveDraftNow(); render(); return Promise.resolve(); }
     return api('template-start', { id: templateId }).then(function (d) {
@@ -523,7 +520,7 @@
       var draft = {
         clientId: w.clientId || uuid(), id: w.id, date: w.date, templateId: w.templateId, templateName: w.templateName,
         startedAt: w.startedAt, bodyWeightKg: w.bodyWeightKg == null ? '' : fmt(w.bodyWeightKg), comment: w.comment || '',
-        exercises: [], restStart: null, lastDone: null, editing: true
+        exercises: [], editing: true
       };
       return Promise.all(w.exercises.map(function (e) {
         return api('exercise-last', { id: e.exerciseId, exclude: w.id }).then(function (r) {
@@ -640,10 +637,6 @@
       return function () {
         s[key] = input.value;
         upMark.hidden = !beats(s, prev, k);
-        if (key === 'reps' || key === 'durationSec') {
-          if (S.draft.restStart && !s.restSec && input.value !== '') { stopRest({ exIndex: exIndex, si: si }); }
-          if (input.value !== '') S.draft.lastDone = { exIndex: exIndex, si: si };
-        }
         saveDraft();
       };
     }
@@ -809,60 +802,6 @@
       });
     };
     next();
-  }
-
-  // ===================================================================== rest stopwatch
-  var restTimer = null;
-  function renderRestBar() {
-    var bar = $('#restbar');
-    var active = S.tab === 'log' && S.draft && !S.overlay;
-    if (!active) { bar.hidden = true; return; }
-    bar.hidden = false;
-    bar.innerHTML = '';
-    var running = !!S.draft.restStart;
-    if (running) {
-      var secs = Math.max(0, Math.floor((Date.now() - S.draft.restStart) / 1000));
-      append(bar, [h('span', { class: 'label', text: t('rest_label') }), h('span', { class: 'time', id: 'rest-time', text: fmtSecs(secs) }),
-        h('button', { class: 'btn small primary', type: 'button', onclick: function () { stopRest(null); } }, t('rest_stop'))]);
-    } else {
-      append(bar, [h('span', { class: 'label', text: t('rest_label') }), h('span', { class: 'time muted', text: '0:00' }),
-        h('button', { class: 'btn small', type: 'button', onclick: startRest }, t('rest_start'))]);
-    }
-    clearInterval(restTimer);
-    if (running) restTimer = setInterval(function () {
-      var el = $('#rest-time');
-      if (!el || !S.draft || !S.draft.restStart) { clearInterval(restTimer); return; }
-      el.textContent = fmtSecs(Math.max(0, Math.floor((Date.now() - S.draft.restStart) / 1000)));
-    }, 500);
-  }
-
-  function startRest() { if (!S.draft) return; S.draft.restStart = Date.now(); saveDraftNow(); renderRestBar(); }
-
-  // Writes the elapsed time into the next set's rest box (or the given set), if that box is empty.
-  function stopRest(target) {
-    var d = S.draft;
-    if (!d || !d.restStart) return;
-    var secs = Math.max(1, Math.round((Date.now() - d.restStart) / 1000));
-    d.restStart = null;
-    var tgt = target || nextSetAfter(d.lastDone);
-    if (tgt) {
-      var s = d.exercises[tgt.exIndex] && d.exercises[tgt.exIndex].sets[tgt.si];
-      if (s && !s.restSec) {
-        s.restSec = fmtSecs(secs);
-        var input = document.querySelector('[data-rest="' + tgt.exIndex + ':' + tgt.si + '"]');
-        if (input) input.value = s.restSec;
-      }
-    }
-    saveDraftNow(); renderRestBar();
-  }
-
-  function nextSetAfter(pos) {
-    var exs = S.draft.exercises;
-    if (!pos) return exs.length && exs[0].sets.length ? { exIndex: 0, si: 0 } : null;
-    var ex = exs[pos.exIndex];
-    if (ex && pos.si + 1 < ex.sets.length) return { exIndex: pos.exIndex, si: pos.si + 1 };
-    for (var i = pos.exIndex + 1; i < exs.length; i++) if (exs[i].sets.length) return { exIndex: i, si: 0 };
-    return null;
   }
 
   // ===================================================================== exercise history
@@ -1349,7 +1288,7 @@
     });
     window.addEventListener('online', function () { syncQueue(false); });
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible') { syncQueue(false); renderRestBar(); }
+      if (document.visibilityState === 'visible') syncQueue(false);
       else saveDraftNow(); // phone locked or app switched: do not wait for the debounce
     });
     window.addEventListener('pagehide', saveDraftNow);

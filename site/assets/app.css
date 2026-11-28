@@ -52,15 +52,17 @@ h2, h3 { margin: 0; line-height: 1.25; }
 
 .app { max-width: 640px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
 
-/* ---- Top bar ---- */
-.topbar {
+/* ---- Header: title + tabs, stuck to the top ---- */
+.head {
   position: sticky; top: 0; z-index: 5;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
-  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
   backdrop-filter: saturate(1.2) blur(8px);
   -webkit-backdrop-filter: saturate(1.2) blur(8px);
   border-bottom: 1px solid var(--line);
+}
+.topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 10px) 16px 6px;
 }
 .topbar-title { font-size: 1.15rem; font-weight: 650; margin: 0; letter-spacing: -0.01em; }
 .lang { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 2px; background: var(--surface); }
@@ -76,32 +78,15 @@ h2, h3 { margin: 0; line-height: 1.25; }
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 
-.main { flex: 1; padding: 16px 16px calc(150px + env(safe-area-inset-bottom)); outline: none; }
+.main { flex: 1; padding: 16px 16px calc(40px + env(safe-area-inset-bottom)); outline: none; }
 
-/* ---- Tab bar ---- */
-.tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(4, 1fr);
-  max-width: 640px; margin: 0 auto;
-  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
-  background: var(--surface); border-top: 1px solid var(--line);
-}
+/* ---- Tab bar (top, under the title) ---- */
+.tabbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 0 8px 8px; }
 .tabbar button {
-  height: 46px; border: 0; background: none; border-radius: 8px;
+  height: 40px; border: 0; background: none; border-radius: 8px;
   font-size: 0.85rem; font-weight: 600; color: var(--muted); cursor: pointer;
 }
 .tabbar button[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
-
-/* ---- Rest bar ---- */
-.restbar {
-  position: fixed; left: 0; right: 0; z-index: 6;
-  bottom: calc(58px + env(safe-area-inset-bottom));
-  max-width: 640px; margin: 0 auto;
-  display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 8px 16px; background: var(--sunken); border-top: 1px solid var(--line);
-}
-.restbar .time { font-size: 1.25rem; font-weight: 650; min-width: 4.5ch; }
-.restbar .label { color: var(--muted); font-size: 0.9rem; }
 
 /* ---- Common pieces ---- */
 .section { margin-top: 26px; }
@@ -231,7 +216,7 @@ table.stats td.num { white-space: nowrap; }
 
 /* ---- Toast ---- */
 .toast {
-  position: fixed; left: 50%; bottom: calc(120px + env(safe-area-inset-bottom)); z-index: 10;
+  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 10;
   transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
   max-width: calc(100% - 32px); padding: 10px 14px; border-radius: var(--radius);
   background: var(--text); color: var(--bg); font-size: 0.92rem; font-weight: 600;
