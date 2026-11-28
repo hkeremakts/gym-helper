@@ -40,6 +40,7 @@ public static class Api
         { "workout-delete", WorkoutDelete },
         { "exercise-save", ExerciseSave },
         { "template-save", TemplateSave },
+        { "exercise-link", ExerciseLink },
         { "template-delete", TemplateDelete },
         { "export-mark", ExportMark },
         { "device-delete", DeviceDelete },
@@ -128,7 +129,7 @@ public static class Api
 
     static List<Dictionary<string, object>> ExerciseList(SqlConnection c)
     {
-        var rows = Db.Rows(c, null, "SELECT id, name, kind, archived FROM exercises ORDER BY name");
+        var rows = Db.Rows(c, null, "SELECT id, name, kind, archived, catalog_id FROM exercises ORDER BY name");
         var aliases = Db.Rows(c, null, "SELECT exercise_id, alias FROM exercise_aliases ORDER BY alias");
         var list = new List<Dictionary<string, object>>();
         foreach (var r in rows)
@@ -139,6 +140,7 @@ public static class Api
             d["name"] = r["name"];
             d["kind"] = Convert.ToInt32(r["kind"]);
             d["archived"] = Convert.ToBoolean(r["archived"]);
+            d["catalogId"] = r["catalog_id"];
             d["aliases"] = aliases.Where(a => Convert.ToInt32(a["exercise_id"]) == id).Select(a => (object)a["alias"]).ToList();
             list.Add(d);
         }
@@ -198,6 +200,24 @@ public static class Api
         int kind = Http.Int(b, "kind") ?? 0;
         if (kind < 0 || kind > 2) throw new ApiException("Unknown exercise kind.");
         bool archived = Http.Bool(b, "archived");
+        string catalogId = Http.Str(b, "catalogId", 60);
+
+        // Creating from the catalog when that entry (or the same name) already exists returns the existing exercise.
+        if ((id == null || id.Value <= 0) && Http.Raw(b, "aliases") == null)
+        {
+            object existing = catalogId == null ? null : Db.Scalar(q.C, null, "SELECT id FROM exercises WHERE catalog_id = @c", Db.P("@c", catalogId));
+            if (existing == null) existing = Db.Scalar(q.C, null, "SELECT id FROM exercises WHERE name = @n", Db.P("@n", name));
+            if (existing == null) existing = Db.Scalar(q.C, null, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n", Db.P("@n", name));
+            if (existing != null)
+            {
+                int exId0 = Convert.ToInt32(existing);
+                if (catalogId != null)
+                    Db.Exec(q.C, null, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c)", Db.P("@c", catalogId), Db.P("@id", exId0));
+                Db.Exec(q.C, null, "UPDATE exercises SET archived = 0 WHERE id = @id", Db.P("@id", exId0));
+                var d0 = D(); d0["id"] = exId0; return d0;
+            }
+        }
 
         var aliases = new List<string>();
         foreach (object a in Http.List(b, "aliases"))
@@ -215,16 +235,16 @@ public static class Api
             int exId;
             if (id != null && id.Value > 0)
             {
-                int n = Db.Exec(q.C, t, "UPDATE exercises SET name = @n, kind = @k, archived = @a WHERE id = @id",
-                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived), Db.P("@id", id.Value));
+                int n = Db.Exec(q.C, t, "UPDATE exercises SET name = @n, kind = @k, archived = @a, catalog_id = COALESCE(@c, catalog_id) WHERE id = @id",
+                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived), Db.P("@c", catalogId), Db.P("@id", id.Value));
                 if (n == 0) throw new ApiException(404, "Exercise not found.");
                 exId = id.Value;
                 Db.Exec(q.C, t, "DELETE FROM exercise_aliases WHERE exercise_id = @id", Db.P("@id", exId));
             }
             else
             {
-                exId = Db.Insert(q.C, t, "INSERT INTO exercises (name, kind, archived) VALUES (@n, @k, @a)",
-                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived));
+                exId = Db.Insert(q.C, t, "INSERT INTO exercises (name, kind, archived, catalog_id) VALUES (@n, @k, @a, @c)",
+                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived), Db.P("@c", catalogId));
             }
             foreach (string a in aliases)
                 Db.Exec(q.C, t, "INSERT INTO exercise_aliases (exercise_id, alias) VALUES (@e, @a)", Db.P("@e", exId), Db.P("@a", a));
@@ -233,6 +253,22 @@ public static class Api
             d["id"] = exId;
             return d;
         }
+    }
+
+    /// <summary>Links existing exercises to catalog entries: { links: [{ id, catalogId }] }. Never overwrites a link.</summary>
+    static object ExerciseLink(Req q)
+    {
+        int linked = 0;
+        foreach (object o in Http.List(q.Body, "links"))
+        {
+            var l = Http.Obj(o, "link");
+            int? id = Http.Int(l, "id");
+            string cat = Http.Str(l, "catalogId", 60);
+            if (id == null || cat == null) continue;
+            linked += Db.Exec(q.C, null, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c)", Db.P("@c", cat), Db.P("@id", id.Value));
+        }
+        var d = D(); d["linked"] = linked; return d;
     }
 
     static object TemplateSave(Req q)
@@ -482,10 +518,26 @@ public static class Api
 
     static int FindOrCreateExercise(SqlConnection c, SqlTransaction t, string name, int kind)
     {
+        return FindOrCreateExercise(c, t, name, kind, null);
+    }
+
+    static int FindOrCreateExercise(SqlConnection c, SqlTransaction t, string name, int kind, string catalogId)
+    {
+        if (catalogId != null)
+        {
+            object byCat = Db.Scalar(c, t, "SELECT id FROM exercises WHERE catalog_id = @c", Db.P("@c", catalogId));
+            if (byCat != null) return Convert.ToInt32(byCat);
+        }
         object id = Db.Scalar(c, t, "SELECT id FROM exercises WHERE name = @n", Db.P("@n", name));
         if (id == null) id = Db.Scalar(c, t, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n", Db.P("@n", name));
-        if (id != null) return Convert.ToInt32(id);
-        return Db.Insert(c, t, "INSERT INTO exercises (name, kind, archived) VALUES (@n, @k, 0)", Db.P("@n", name), Db.P("@k", kind));
+        if (id != null)
+        {
+            if (catalogId != null)
+                Db.Exec(c, t, "UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL", Db.P("@c", catalogId), Db.P("@id", id));
+            return Convert.ToInt32(id);
+        }
+        return Db.Insert(c, t, "INSERT INTO exercises (name, kind, archived, catalog_id) VALUES (@n, @k, 0, @c)",
+            Db.P("@n", name), Db.P("@k", kind), Db.P("@c", catalogId));
     }
 
     static void CheckRange(decimal? v, decimal min, decimal max, string what)
@@ -572,7 +624,7 @@ public static class Api
                 int? exId = Http.Int(e, "exerciseId");
                 int exerciseId = (exId != null && exId.Value > 0)
                     ? exId.Value
-                    : FindOrCreateExercise(q.C, t, Http.Str(e, "name", 100), Http.Int(e, "kind") ?? 0);
+                    : FindOrCreateExercise(q.C, t, Http.Str(e, "name", 100), Http.Int(e, "kind") ?? 0, Http.Str(e, "catalogId", 60));
                 int weId = Db.Insert(q.C, t, @"INSERT INTO workout_exercises (workout_id, exercise_id, position, comment, next_target)
                     VALUES (@w, @e, @p, @c, @n)",
                     Db.P("@w", wid), Db.P("@e", exerciseId), Db.P("@p", i), Db.P("@c", Http.Str(e, "comment", 4000)), Db.P("@n", Http.Str(e, "nextTarget", 200)));

@@ -10,6 +10,9 @@ copying files (or pushing to a Git repo that the hosting pulls from).
 ## Features
 
 - Log workouts with one row per set (weight × reps, reps only, or time), prefilled from last time
+- Built-in catalog of ~230 gym and calisthenics exercises (English + Turkish) with forgiving search:
+  abbreviations (`lat`, `db`, `ohp`, `rdl`), Turkish letters typed either way, one-letter typos.
+  Each exercise exists once; your own exercises are linked to their catalog entry
 - Optional templates (e.g. A / B); without one it is a "custom workout"
 - Last time's sets, comment and your "next time" target under each exercise
 - Rest time per set: built-in stopwatch, typed by hand, or left blank

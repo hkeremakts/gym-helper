@@ -53,6 +53,7 @@
   <main id="main" class="main" tabindex="-1"></main>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="/assets/exercises.js?v=<%= V("assets/exercises.js") %>"></script>
 <script src="/assets/app.js?v=<%= V("assets/app.js") %>"></script>
 </body>
 </html>

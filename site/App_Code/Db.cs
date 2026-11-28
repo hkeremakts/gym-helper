@@ -164,6 +164,11 @@ public static class Db
             [key] NVARCHAR(50) PRIMARY KEY,
             [value] NVARCHAR(200) NOT NULL)",
 
+        // Link to the built-in catalog (assets/exercises.js); one user exercise per catalog entry.
+        @"IF COL_LENGTH('dbo.exercises', 'catalog_id') IS NULL ALTER TABLE dbo.exercises ADD catalog_id NVARCHAR(60) NULL",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_exercises_catalog_id')
+            CREATE UNIQUE INDEX ux_exercises_catalog_id ON dbo.exercises(catalog_id) WHERE catalog_id IS NOT NULL",
+
         // Body weight history: one value per day, kept separately from workouts.
         @"IF OBJECT_ID('dbo.body_weights') IS NULL CREATE TABLE dbo.body_weights (
             id INT IDENTITY PRIMARY KEY,

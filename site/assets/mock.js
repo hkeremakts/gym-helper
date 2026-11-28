@@ -87,14 +87,15 @@
     return null;
   }
 
-  function findOrCreate(name, kind) {
+  function findOrCreate(name, kind, catalogId) {
+    if (catalogId) { var bc = db.exercises.filter(function (x) { return x.catalogId === catalogId; })[0]; if (bc) return bc.id; }
     var n = name.toLocaleLowerCase();
     var e = db.exercises.filter(function (x) {
       return x.name.toLocaleLowerCase() === n || x.aliases.some(function (a) { return a.toLocaleLowerCase() === n; });
     })[0];
     if (e) return e.id;
     var id = ++db.seq;
-    db.exercises.push({ id: id, name: name, kind: kind || 0, archived: false, aliases: [] });
+    db.exercises.push({ id: id, name: name, kind: kind || 0, archived: false, aliases: [], catalogId: catalogId || null });
     return id;
   }
 
@@ -151,7 +152,7 @@
       w.date = b.date; w.templateId = b.templateId || null; w.comment = b.comment || null; w.bodyWeightKg = num(b.bodyWeightKg); w.updatedAt = now;
       if (w.bodyWeightKg != null) upsertBw(w.date, w.bodyWeightKg);
       w.exercises = (b.exercises || []).map(function (e) {
-        var id = e.exerciseId || findOrCreate(e.name, e.kind);
+        var id = e.exerciseId || findOrCreate(e.name, e.kind, e.catalogId);
         return { exerciseId: id, comment: e.comment || null, nextTarget: e.nextTarget || null, sets: (e.sets || []).map(function (s) {
           var reps = num(s.reps), dur = num(s.durationSec);
           if (reps == null && dur == null) throw err(400, 'Every set needs reps or a duration.');
@@ -165,11 +166,16 @@
     'workout-delete': function (p, b) { db.workouts = db.workouts.filter(function (w) { return w.id !== b.id; }); persist(); return { ok: true }; },
     'exercise-save': function (p, b) {
       if (!b.name) throw err(400, 'The exercise needs a name.');
+      if (!b.id && !b.aliases) { // create from the picker: return the existing exercise if there is one
+        var ex0 = (b.catalogId && db.exercises.filter(function (x) { return x.catalogId === b.catalogId; })[0]) ||
+                  db.exercises.filter(function (x) { return x.name.toLocaleLowerCase() === b.name.toLocaleLowerCase(); })[0];
+        if (ex0) { if (b.catalogId && !ex0.catalogId) ex0.catalogId = b.catalogId; ex0.archived = false; persist(); return { id: ex0.id }; }
+      }
       var clash = db.exercises.filter(function (e) { return e.id !== b.id && e.name.toLocaleLowerCase() === b.name.toLocaleLowerCase(); })[0];
       if (clash) throw err(409, 'That name is already in use.');
       var e = b.id ? exById(b.id) : null;
       if (!e) { e = { id: ++db.seq }; db.exercises.push(e); }
-      e.name = b.name; e.kind = b.kind || 0; e.archived = !!b.archived; e.aliases = b.aliases || [];
+      e.name = b.name; e.kind = b.kind || 0; e.archived = !!b.archived; e.aliases = b.aliases || []; if (b.catalogId) e.catalogId = b.catalogId;
       persist(); return { id: e.id };
     },
     'template-save': function (p, b) {
@@ -179,6 +185,14 @@
       if (!t) { t = { id: ++db.seq, position: db.templates.length + 1 }; db.templates.push(t); }
       t.name = b.name; t.archived = false; t.exerciseIds = (b.exerciseIds || []).slice();
       persist(); return { id: t.id };
+    },
+    'exercise-link': function (p, b) {
+      var n = 0;
+      (b.links || []).forEach(function (l) {
+        var e = exById(l.id);
+        if (e && !e.catalogId && !db.exercises.some(function (x) { return x.catalogId === l.catalogId; })) { e.catalogId = l.catalogId; n++; }
+      });
+      persist(); return { linked: n };
     },
     'template-delete': function (p, b) { var t = tplById(b.id); if (t) t.archived = true; persist(); return { ok: true }; },
     export: function (p) {

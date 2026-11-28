@@ -49,6 +49,7 @@
       ex_next: 'hedef', ex_comment: 'yorum', ex_session: 'Antrenman yorumu', ex_question: 'Sorum / yorumum:',
       mock_mode: 'Deneme modu: uydurma veriler, sunucu yok.',
       finish_first: 'Önce açık antrenmanı kaydet ya da sil.',
+      pick_ph: 'Hareket ara (örn. lat, şınav, rdl)', yours: 'seninki', new_custom: 'Yeni hareket ekle: “{q}”', no_match: 'Eşleşme yok.',
       bw_saved: 'Kilo kaydedildi', bw_history: 'Kilo geçmişi', bw_add: 'Kilo ekle', bw_none: 'Henüz kilo kaydı yok.',
       import_title: 'İçe aktar', import_help: 'Bir içe aktarma dosyası (.json) seç. İki kez yüklemek kopya oluşturmaz.',
       import_btn: 'İçe aktar', import_choose: 'Önce bir dosya seç.', import_bad: 'Dosya okunamadı: geçerli bir JSON değil.',
@@ -99,6 +100,7 @@
       ex_next: 'next time', ex_comment: 'comment', ex_session: 'Session comment', ex_question: 'My question / comment:',
       mock_mode: 'Demo mode: made-up data, no server.',
       finish_first: 'Save or discard the open workout first.',
+      pick_ph: 'Search exercises (e.g. lat, push-up, rdl)', yours: 'yours', new_custom: 'Add new exercise: “{q}”', no_match: 'No match.',
       bw_saved: 'Body weight saved', bw_history: 'Body weight history', bw_add: 'Add body weight', bw_none: 'No body weight entries yet.',
       import_title: 'Import', import_help: 'Choose an import file (.json). Importing the same file twice creates no duplicates.',
       import_btn: 'Import', import_choose: 'Choose a file first.', import_bad: 'Could not read the file: not valid JSON.',
@@ -294,8 +296,85 @@
   }
   function templates() { return (S.start && S.start.templates) || []; }
 
+  var CAT = window.GymCatalog || null;
+  // Name to show for an exercise: the catalog name in the current language unless the user renamed it.
+  function nameOf(exerciseId, fallback) {
+    var e = exerciseId ? exerciseById(exerciseId) : null;
+    if (!e) return fallback || '';
+    return CAT ? CAT.displayName(e, lang) : e.name;
+  }
+
+  // Links existing exercises (e.g. imported ones) to their catalog entry, so search shows each exercise once.
+  var linkTried = {}; // exercise ids already offered for linking in this visit
+  function autoLink() {
+    if (!CAT) return;
+    var links = [];
+    exercises().forEach(function (e) {
+      if (e.catalogId || linkTried[e.id]) return;
+      linkTried[e.id] = true;
+      var hit = CAT.findByName(e.name);
+      (e.aliases || []).forEach(function (a) { if (!hit) hit = CAT.findByName(a); });
+      if (hit && !exercises().some(function (x) { return x.catalogId === hit.id; }) && !links.some(function (l) { return l.catalogId === hit.id; }))
+        links.push({ id: e.id, catalogId: hit.id });
+    });
+    if (links.length) api('exercise-link', null, { links: links }).then(refreshStart).then(render)
+      .catch(function () { links.forEach(function (l) { delete linkTried[l.id]; }); });
+  }
+
+  /* Search box over the catalog and the user's exercises. onPick({ exerciseId, catalogId, name, kind }) */
+  function exercisePicker(onPick, opts) {
+    opts = opts || {};
+    var wrap = h('div', { class: 'picker' });
+    var input = h('input', { class: 'input', placeholder: t('pick_ph'), autocomplete: 'off', maxlength: '100', 'aria-label': t('add_exercise'),
+      role: 'combobox', 'aria-expanded': 'false', 'aria-autocomplete': 'list' });
+    var kindSel = h('select', { class: 'select', 'aria-label': t('kind') }, [0, 1, 2].map(function (k) { return h('option', { value: String(k) }, t('kind_' + k)); }));
+    var list = h('div', { class: 'picker-list', role: 'listbox' });
+    var current = [];
+    function choose(r) {
+      input.value = ''; list.innerHTML = ''; input.setAttribute('aria-expanded', 'false');
+      onPick(r);
+    }
+    function draw() {
+      var q = input.value.trim();
+      list.innerHTML = '';
+      if (!q) { input.setAttribute('aria-expanded', 'false'); return; }
+      current = CAT ? CAT.search(q, exercises(), lang, 8) : exercises().filter(function (e) {
+        return e.name.toLocaleLowerCase().indexOf(q.toLocaleLowerCase()) >= 0; }).slice(0, 8).map(function (e) {
+        return { exerciseId: e.id, catalogId: e.catalogId, name: e.name, kind: e.kind, own: true }; });
+      current.forEach(function (r) {
+        var g = r.group && CAT && CAT.groups[r.group] ? CAT.groups[r.group][lang === 'tr' ? 1 : 0] : '';
+        list.appendChild(h('button', { class: 'picker-item', type: 'button', role: 'option', onclick: function () { choose(r); } },
+          h('span', { class: 'picker-name', text: r.name }),
+          h('span', { class: 'picker-meta' }, r.own ? h('span', { class: 'tag', text: t('yours') }) : null, g ? ' ' + g : '')));
+      });
+      if (!current.length) list.appendChild(h('p', { class: 'muted small', style: 'padding:8px 4px', text: t('no_match') }));
+      if (opts.allowCustom !== false) {
+        list.appendChild(h('div', { class: 'picker-new' },
+          h('button', { class: 'linkbtn', type: 'button', onclick: function () { choose({ exerciseId: null, catalogId: null, name: q, kind: +kindSel.value, custom: true }); } },
+            t('new_custom', { q: q })), kindSel));
+      }
+      input.setAttribute('aria-expanded', 'true');
+    }
+    input.addEventListener('input', draw);
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter') { ev.preventDefault(); if (current[0]) choose(current[0]); }
+      if (ev.key === 'Escape') { input.value = ''; draw(); }
+    });
+    wrap.appendChild(input);
+    wrap.appendChild(list);
+    return wrap;
+  }
+
+  /* Turns a picker result into a user exercise id, creating it from the catalog when needed. */
+  function ensureExercise(r) {
+    if (r.exerciseId) return Promise.resolve(r.exerciseId);
+    var c = r.catalogId && CAT ? CAT.byId[r.catalogId] : null;
+    return api('exercise-save', null, { name: c ? c.en : r.name, kind: r.kind, catalogId: r.catalogId || null })
+      .then(function (d) { return refreshStart().then(function () { return d.id; }); });
+  }
+
   function refreshStart() {
-    return api('start').then(function (d) { S.start = d; }).catch(function (e) { if (e.status === 403) showLocked(); else fail(e); });
+    return api('start').then(function (d) { S.start = d; autoLink(); }).catch(function (e) { if (e.status === 403) showLocked(); else fail(e); });
   }
 
   // Every new body weight value becomes a dated history entry right away (one per day; the latest value wins).
@@ -583,8 +662,9 @@
 
   function renderExerciseBlock(ex, exIndex) {
     var d = S.draft;
-    var block = h('section', { class: 'ex', 'aria-label': ex.name });
-    var nameBtn = h('button', { class: 'linkbtn ex-name', type: 'button', onclick: function () { openExerciseHistory(ex.exerciseId); } }, ex.name);
+    var shown = nameOf(ex.exerciseId, ex.name);
+    var block = h('section', { class: 'ex', 'aria-label': shown });
+    var nameBtn = h('button', { class: 'linkbtn ex-name', type: 'button', onclick: function () { openExerciseHistory(ex.exerciseId); } }, shown);
     if (!ex.exerciseId) nameBtn.disabled = true;
     block.appendChild(h('div', { class: 'ex-head' }, nameBtn,
       h('button', { class: 'iconbtn', type: 'button', 'aria-label': t('move_up'), disabled: exIndex === 0, onclick: function () { moveExercise(exIndex, -1); } }, icon('up')),
@@ -686,34 +766,20 @@
   }
 
   function renderAddExercise() {
-    var listId = 'ex-names';
-    var dl = h('datalist', { id: listId });
-    exercises().filter(function (e) { return !e.archived; }).forEach(function (e) {
-      dl.appendChild(h('option', { value: e.name }));
-      (e.aliases || []).forEach(function (a) { dl.appendChild(h('option', { value: a }, e.name)); });
-    });
-    var nameIn = h('input', { class: 'input', list: listId, placeholder: t('add_exercise_ph'), maxlength: '100', 'aria-label': t('add_exercise') });
-    var kindSel = h('select', { class: 'select', 'aria-label': t('kind') },
-      [0, 1, 2].map(function (k) { return h('option', { value: String(k) }, t('kind_' + k)); }));
-    var form = h('form', { class: 'section stack', onsubmit: function (ev) {
-      ev.preventDefault();
-      var name = nameIn.value.trim();
-      if (!name) { nameIn.focus(); return; }
-      var known = findExerciseByName(name);
-      if (known) {
-        api('exercise-last', { id: known.id, exclude: S.draft.id || 0 }).then(function (r) {
-          S.draft.exercises.push(draftExercise(known.id, known.name, known.kind, r.last)); saveDraft(); render();
-        }).catch(function () {
-          S.draft.exercises.push(draftExercise(known.id, known.name, known.kind, null)); saveDraft(); render();
+    var picker = exercisePicker(function (r) {
+      if (r.custom) { S.draft.exercises.push(draftExercise(null, r.name, r.kind, null)); saveDraft(); render(); return; }
+      ensureExercise(r).then(function (id) {
+        return api('exercise-last', { id: id, exclude: S.draft.id || 0 }).then(function (x) {
+          S.draft.exercises.push(draftExercise(id, nameOf(id, r.name), r.kind, x.last)); saveDraft(); render();
         });
-      } else {
-        S.draft.exercises.push(draftExercise(null, name, +kindSel.value, null)); saveDraft(); render();
-      }
-    } },
-      h('h2', { text: t('add_exercise') }), dl,
-      h('div', { class: 'addline' }, nameIn, h('button', { class: 'btn', type: 'submit' }, t('add'))),
-      h('label', { class: 'field' }, h('span', { text: t('kind') + ' (' + t('new_exercise').replace('+ ', '').toLocaleLowerCase() + ')' }), kindSel));
-    return form;
+      }).catch(function (e) {
+        if (!e.offline) { fail(e); return; }
+        var c = r.catalogId && CAT ? CAT.byId[r.catalogId] : null; // offline: created on save
+        var d = draftExercise(null, c ? c.en : r.name, r.kind, null); d.catalogId = r.catalogId || null;
+        S.draft.exercises.push(d); saveDraft(); render();
+      });
+    });
+    return h('div', { class: 'section stack' }, h('h2', { text: t('add_exercise') }), picker);
   }
 
   // ===================================================================== Log: saving
@@ -735,7 +801,7 @@
       });
       var comment = (ex.comment || '').trim(), next = (ex.nextTarget || '').trim();
       if (!sets.length && !comment && !next) return; // skipped exercise
-      exs.push({ exerciseId: ex.exerciseId, name: ex.name, kind: ex.kind, comment: comment || null, nextTarget: next || null, sets: sets });
+      exs.push({ exerciseId: ex.exerciseId, catalogId: ex.catalogId || null, name: ex.name, kind: ex.kind, comment: comment || null, nextTarget: next || null, sets: sets });
     });
     var payload = {
       id: d.id, clientId: d.clientId, date: d.date, templateId: d.templateId, comment: (d.comment || '').trim() || null,
@@ -823,7 +889,7 @@
     setTitle('exercise_history');
     main.appendChild(h('div', { class: 'section' },
       h('button', { class: 'btn small ghost', type: 'button', onclick: function () { S.overlay = null; render(); } }, t('back')),
-      h('h2', { style: 'margin-top:10px;font-size:1.25rem', text: o.name || (ex && ex.name) || '' })));
+      h('h2', { style: 'margin-top:10px;font-size:1.25rem', text: nameOf(o.id, o.name) })));
     if (!o.entries) { main.appendChild(h('p', { class: 'empty', text: t('loading') })); return; }
     if (!o.entries.length) { main.appendChild(h('p', { class: 'empty', text: t('exhist_empty') })); return; }
     var kind = ex ? ex.kind : 0;
@@ -878,13 +944,14 @@
       onclick: function () { H.open = open ? null : w.id; H.confirm = null; H.templating = null; render(); } },
       h('div', { class: 'item-head' }, h('span', { class: 'item-title', text: niceDate(w.date) }), h('span', { class: 'muted small', text: meta.join(' · ') })),
       w.exercises.map(function (e) {
-        return h('div', { class: 'exline' }, h('span', { class: 'n', text: e.name }), e.sets.length ? ' ' + formatSets(e.sets, e.kind, { notes: open }) : '');
+        return h('div', { class: 'exline' }, h('span', { class: 'n', text: nameOf(e.exerciseId, e.name) }), e.sets.length ? ' ' + formatSets(e.sets, e.kind, { notes: open }) : '');
       }));
     item.appendChild(toggle);
     if (open) {
       w.exercises.forEach(function (e) {
-        if (e.comment) item.appendChild(h('div', { class: 'note' }, h('strong', { text: e.name + ': ' }), e.comment));
-        if (e.nextTarget) item.appendChild(h('div', { class: 'note' }, h('strong', { text: t('next_time') + ' (' + e.name + '): ' }), e.nextTarget));
+        var en = nameOf(e.exerciseId, e.name);
+        if (e.comment) item.appendChild(h('div', { class: 'note' }, h('strong', { text: en + ': ' }), e.comment));
+        if (e.nextTarget) item.appendChild(h('div', { class: 'note' }, h('strong', { text: t('next_time') + ' (' + en + '): ' }), e.nextTarget));
       });
       if (w.comment) item.appendChild(h('div', { class: 'note' }, h('strong', { text: t('session_comment') + ': ' }), w.comment));
       if (H.confirm === w.id) {
@@ -934,7 +1001,7 @@
       else best = b.reps != null ? '× ' + fmt(b.reps) : '—';
       var wt = e.firstWeightKg != null ? fmt(e.firstWeightKg) + ' → ' + fmt(e.latestWeightKg) : '—';
       return h('tr', null,
-        h('td', null, h('button', { class: 'linkbtn', type: 'button', onclick: function () { openExerciseHistory(e.exerciseId); } }, e.name)),
+        h('td', null, h('button', { class: 'linkbtn', type: 'button', onclick: function () { openExerciseHistory(e.exerciseId); } }, nameOf(e.exerciseId, e.name))),
         h('td', { class: 'num', text: String(e.sessions) }), h('td', { class: 'num', text: wt }), h('td', { class: 'num', text: best }),
         h('td', { class: 'num', text: shortDate(e.lastDate) }));
     });
@@ -1017,7 +1084,7 @@
       if (meta.length) out.push(meta.join(' · '));
       w.exercises.forEach(function (e) {
         if (e.sets.some(function (s) { return s.formBroke; })) anyForm = true;
-        var line = '- ' + e.name + ': ' + (e.sets.length ? formatSets(e.sets, e.kind, { notes: true, unit: true }) : '—');
+        var line = '- ' + nameOf(e.exerciseId, e.name) + ': ' + (e.sets.length ? formatSets(e.sets, e.kind, { notes: true, unit: true }) : '—');
         out.push(line);
         if (e.comment) out.push('  ' + t('ex_comment') + ': ' + e.comment);
         if (e.nextTarget) out.push('  ' + t('ex_next') + ': ' + e.nextTarget);
@@ -1177,7 +1244,7 @@
       var item = h('div', { class: 'item' });
       item.appendChild(h('button', { class: 'item-toggle', type: 'button', onclick: function () {
         st.editEx = (st.editEx && st.editEx.id === e.id) ? null : { id: e.id, name: e.name, kind: e.kind, aliases: (e.aliases || []).slice(), archived: e.archived }; render();
-      } }, h('div', { class: 'item-head' }, h('span', { class: 'item-title', text: e.name }),
+      } }, h('div', { class: 'item-head' }, h('span', { class: 'item-title', text: nameOf(e.id, e.name) }),
         h('span', { class: 'muted small', text: t('kind_' + e.kind) + (e.archived ? ' · ' + t('archived') : '') })),
         e.aliases && e.aliases.length ? h('div', { class: 'note', text: e.aliases.join(', ') }) : null));
       if (st.editEx && st.editEx.id === e.id) item.appendChild(exerciseForm(st.editEx));
@@ -1217,7 +1284,7 @@
       item.appendChild(h('button', { class: 'item-toggle', type: 'button', onclick: function () {
         st.editTpl = (st.editTpl && st.editTpl.id === tp.id) ? null : { id: tp.id, name: tp.name, exerciseIds: tp.exerciseIds.slice() }; st.confirmTpl = null; render();
       } }, h('div', { class: 'item-head' }, h('span', { class: 'item-title', text: tp.name }), h('span', { class: 'muted small', text: String(tp.exerciseIds.length) })),
-        h('div', { class: 'note', text: tp.exerciseIds.map(function (id) { var e = exerciseById(id); return e ? e.name : '?'; }).join(', ') })));
+        h('div', { class: 'note', text: tp.exerciseIds.map(function (id) { return nameOf(id, '?'); }).join(', ') })));
       if (st.editTpl && st.editTpl.id === tp.id) item.appendChild(templateForm(st.editTpl));
       list.appendChild(item);
     });
@@ -1231,15 +1298,17 @@
     var rows = h('div', { class: 'list' });
     ed.exerciseIds.forEach(function (id, i) {
       var e = exerciseById(id);
-      rows.appendChild(h('div', { class: 'item spread', style: 'padding:6px 2px' }, h('span', { text: (i + 1) + '. ' + (e ? e.name : '?') }),
+      rows.appendChild(h('div', { class: 'item spread', style: 'padding:6px 2px' }, h('span', { text: (i + 1) + '. ' + (e ? nameOf(id, e.name) : '?') }),
         h('span', { class: 'row', style: 'gap:2px' },
           h('button', { class: 'iconbtn', type: 'button', 'aria-label': t('move_up'), disabled: i === 0, onclick: function () { swap(ed.exerciseIds, i, i - 1); render(); } }, icon('up')),
           h('button', { class: 'iconbtn', type: 'button', 'aria-label': t('move_down'), disabled: i === ed.exerciseIds.length - 1, onclick: function () { swap(ed.exerciseIds, i, i + 1); render(); } }, icon('down')),
           h('button', { class: 'iconbtn', type: 'button', 'aria-label': t('remove_ex'), onclick: function () { ed.exerciseIds.splice(i, 1); render(); } }, icon('x')))));
     });
-    var sel = h('select', { class: 'select', 'aria-label': t('add_exercise') }, h('option', { value: '' }, t('add_exercise') + '…'),
-      exercises().filter(function (e) { return !e.archived; }).map(function (e) { return h('option', { value: String(e.id) }, e.name); }));
-    sel.addEventListener('change', function () { if (sel.value) { ed.exerciseIds.push(+sel.value); render(); } });
+    var sel = exercisePicker(function (r) {
+      var c = r.catalogId && CAT ? CAT.byId[r.catalogId] : null;
+      (r.custom ? api('exercise-save', null, { name: r.name, kind: r.kind }).then(function (d) { return refreshStart().then(function () { return d.id; }); }) : ensureExercise(r))
+        .then(function (id) { if (ed.exerciseIds.indexOf(id) < 0) ed.exerciseIds.push(id); render(); }).catch(fail);
+    });
 
     var form = h('form', { class: 'stack', style: 'margin-top:10px', onsubmit: function (ev) {
       ev.preventDefault();

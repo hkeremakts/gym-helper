@@ -228,3 +228,20 @@ table.stats td.num { white-space: nowrap; }
 
 @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 @media (min-width: 520px) { .main { padding-left: 20px; padding-right: 20px; } }
+
+/* ---- Exercise search ---- */
+.picker { position: relative; }
+.picker-list { margin-top: 6px; }
+.picker-list:empty { display: none; }
+.picker-item {
+  display: flex; width: 100%; align-items: baseline; justify-content: space-between; gap: 10px;
+  min-height: var(--tap); padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line);
+  background: var(--surface); text-align: left; cursor: pointer;
+}
+.picker-item:first-child { border-top-left-radius: 8px; border-top-right-radius: 8px; }
+.picker-item:hover, .picker-item:focus-visible { background: var(--sunken); }
+.picker-name { font-weight: 600; }
+.picker-meta { font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.picker-meta .tag { color: var(--accent); font-weight: 600; }
+.picker-new { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 2px 0; }
+.picker-new .select { width: auto; min-height: 36px; padding: 4px 8px; font-size: 0.9rem; }
