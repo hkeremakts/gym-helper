@@ -65,13 +65,13 @@ public class CheckHandler : IHttpHandler
                     + "   templates: " + Db.Scalar(conn, null, "SELECT COUNT(*) FROM templates")
                     + "   sets: " + Db.Scalar(conn, null, "SELECT COUNT(*) FROM sets")
                     + "   body weights: " + Db.Scalar(conn, null, "SELECT COUNT(*) FROM body_weights"));
-                sb.AppendLine("Enrolled devices: " + Db.Scalar(conn, null, "SELECT COUNT(*) FROM devices"));
-                foreach (var r in Db.Rows(conn, null, "SELECT id, label, created_at, last_seen_at FROM devices ORDER BY id"))
-                    sb.AppendLine("  #" + r["id"] + " " + r["label"] + "  created " + Http.UtcStr(r["created_at"]) + "  last seen " + (Http.UtcStr(r["last_seen_at"]) ?? "never"));
+                sb.AppendLine("Users: " + Db.Scalar(conn, null, "SELECT COUNT(*) FROM users") + "   sessions: " + Db.Scalar(conn, null, "SELECT COUNT(*) FROM sessions"));
+                foreach (var r in Db.Rows(conn, null, "SELECT id, username, is_owner FROM users ORDER BY id"))
+                    sb.AppendLine("  #" + r["id"] + " " + (r["username"] ?? "(username not chosen yet)") + (System.Convert.ToBoolean(r["is_owner"]) ? "  [owner]" : ""));
                 if (c != null && c.Value != null && c.Value.Length == 64)
                 {
-                    object id = Db.Scalar(conn, null, "SELECT id FROM devices WHERE token_hash = @h", Db.P("@h", Auth.Sha256Hex(c.Value)));
-                    sb.AppendLine("This browser's cookie matches device: " + (id == null ? "NO" : "#" + id));
+                    object uid = Db.Scalar(conn, null, "SELECT user_id FROM sessions WHERE token_hash = @h", Db.P("@h", Auth.Sha256Hex(c.Value)));
+                    sb.AppendLine("This browser is logged in as user: " + (uid == null ? "NO" : "#" + uid));
                 }
             }
         }

@@ -251,3 +251,28 @@ table.stats td.num { white-space: nowrap; }
 .group { margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--line); }
 .group-title { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
 h3.sub { font-size: 0.95rem; font-weight: 650; margin: 0 0 8px; }
+
+/* ---- accounts: login / register / onboarding ---- */
+.app.auth .tabbar { display: none; }
+.auth-box { max-width: 420px; margin: 8px auto 0; }
+.auth-lead { margin: 0 0 14px; font-size: 1.05rem; }
+.auth-box .stack > .btn.block { margin-top: 6px; }
+.auth-msg { min-height: 1.3em; margin: 4px 0 0; color: var(--warn); font-size: 0.92rem; }
+.auth-msg:empty { min-height: 0; }
+.input.pin { letter-spacing: 0.4em; font-variant-numeric: tabular-nums; text-align: center; font-size: 1.2rem; }
+.field-hint { margin: -2px 0 0; color: var(--muted); }
+.field-hint:empty { display: none; }
+.field-hint.good { color: var(--accent); }
+.field-hint.bad, .warn-line { color: var(--warn); }
+.warn-line { margin: 6px 0 0; }
+.warn-list { margin: 4px 0 0; padding-left: 1.2em; color: var(--muted); }
+.warn-list li + li { margin-top: 2px; }
+.choice-list { display: grid; gap: 8px; margin-top: 8px; }
+.choice {
+  display: block; width: 100%; text-align: left; padding: 12px 14px; min-height: var(--tap);
+  border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); font: inherit; cursor: pointer;
+}
+.choice[aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.choice-title { display: block; font-weight: 650; }
+.choice-sub { display: block; margin-top: 2px; font-size: 0.85rem; color: var(--muted); }
+.choice:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

@@ -1,17 +1,11 @@
 <%@ Page Language="C#" AutoEventWireup="false" EnableViewState="false" EnableSessionState="false" %>
 <script runat="server">
-    // Device gate: without a valid device cookie the page is a plain 403 and nothing below is sent.
-    bool allowed;
-
+    // The page is the same for everyone; the app shows the login screen when the API says nobody is logged in.
     protected override void OnInit(EventArgs e)
     {
         base.OnInit(e);
-        try { allowed = Auth.RequireDevice(Context, true) > 0; }
-        catch (Exception ex) { Api.Log(ex); Http.Text(Context, 500, "Server error: " + ex.Message); allowed = false; }
-        if (allowed) Http.NoCache(Response);
+        Http.NoCache(Response);
     }
-
-    protected override void Render(HtmlTextWriter w) { if (allowed) base.Render(w); }
 
     // Cache-busting version for assets: the file's last change time.
     protected string V(string path)

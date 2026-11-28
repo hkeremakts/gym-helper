@@ -4,8 +4,9 @@ using System;
 using System.Web;
 
 /// <summary>
-/// One-time device enrollment: /enroll.ashx?key=ENROLL_KEY&name=iPhone
-/// Sets the device cookie and sends the browser to the app. Without the right key it is a plain 403.
+/// Owner key link: /enroll.ashx?key=ENROLL_KEY
+/// Logs this browser in as the owner. On a fresh install it creates the owner account first (the owner then
+/// chooses a username and PIN in the app). It is also the owner's own recovery. Without the right key: 403.
 /// </summary>
 public class EnrollHandler : IHttpHandler
 {
@@ -23,54 +24,31 @@ public class EnrollHandler : IHttpHandler
             return;
         }
 
-        // From here on the caller has the key, so errors may be explained.
         try
         {
-            string label = (Http.Q(ctx, "name") ?? "").Trim();
-            if (label.Length == 0) label = "Device";
-            if (label.Length > 50) label = label.Substring(0, 50);
-
             using (var c = Db.Open())
             {
-                HttpCookie existing = ctx.Request.Cookies[Settings.CookieName];
-                if (existing != null && existing.Value != null && existing.Value.Length == 64 &&
-                    Db.Scalar(c, null, "SELECT id FROM devices WHERE token_hash = @h", Db.P("@h", Auth.Sha256Hex(existing.Value))) != null)
-                {
-                    Done(ctx, "This browser is already enrolled.");
-                    return;
-                }
-
-                int count = Convert.ToInt32(Db.Scalar(c, null, "SELECT COUNT(*) FROM devices"));
-                if (count >= Settings.MaxDevices)
-                {
-                    Http.Text(ctx, 403, "Forbidden: the device limit (" + Settings.MaxDevices + ") is reached. Remove a device in the app's settings first.");
-                    return;
-                }
-
-                string token = Auth.NewToken();
-                Db.Exec(c, null, "INSERT INTO devices (label, token_hash, created_at) VALUES (@l, @h, @now)",
-                    Db.P("@l", label), Db.P("@h", Auth.Sha256Hex(token)), Db.P("@now", DateTime.UtcNow));
-                Auth.SetCookie(ctx, token);
-                Done(ctx, "This browser is now enrolled as \"" + HttpUtility.HtmlEncode(label) + "\".");
+                object owner = Db.Scalar(c, null, "SELECT TOP 1 id FROM users WHERE is_owner = 1 ORDER BY id");
+                if (owner == null)
+                    owner = Db.Insert(c, null, "INSERT INTO users (username, pin_hash, is_owner, created_at) VALUES (NULL, NULL, 1, @now)",
+                        Db.P("@now", DateTime.UtcNow));
+                int id = Convert.ToInt32(owner);
+                Db.Exec(c, null, "UPDATE users SET failed_count = 0, locked_until = NULL WHERE id = @id", Db.P("@id", id));
+                Auth.StartSession(ctx, c, null, id);
             }
+            HttpResponse r = ctx.Response;
+            r.StatusCode = 200;
+            r.ContentType = "text/html";
+            r.ContentEncoding = System.Text.Encoding.UTF8;
+            Http.NoCache(r);
+            r.Write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\"><title>Owner</title></head>"
+                + "<body style=\"font:16px system-ui;padding:24px\"><p>Logged in as the owner.</p><p><a href=\"/\">Open the app</a></p>"
+                + "<script>setTimeout(function(){location.replace('/')},800)</script></body></html>");
         }
         catch (Exception e)
         {
             Api.Log(e);
-            Http.Text(ctx, 500, "Enrollment failed: " + e.Message);
+            Http.Text(ctx, 500, "Owner login failed: " + e.Message);
         }
-    }
-
-    /// <summary>Small page that replaces itself with the app, so the key does not stay in the history.</summary>
-    static void Done(HttpContext ctx, string message)
-    {
-        HttpResponse r = ctx.Response;
-        r.StatusCode = 200;
-        r.ContentType = "text/html";
-        r.ContentEncoding = System.Text.Encoding.UTF8;
-        Http.NoCache(r);
-        r.Write("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">"
-            + "<title>Enrolled</title></head><body style=\"font:16px system-ui;padding:24px\"><p>" + message + "</p>"
-            + "<p><a href=\"/\">Open the app</a></p><script>setTimeout(function(){location.replace('/')},1200)</script></body></html>");
     }
 }

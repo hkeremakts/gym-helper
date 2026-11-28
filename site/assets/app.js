@@ -49,6 +49,35 @@
       ex_next: 'hedef', ex_comment: 'yorum', ex_session: 'Antrenman yorumu', ex_question: 'Sorum / yorumum:',
       mock_mode: 'Deneme modu: uydurma veriler, sunucu yok.',
       finish_first: 'Önce açık antrenmanı kaydet ya da sil.',
+      auth_login_title: 'Giriş yap', username: 'Kullanıcı adı', pin: 'PIN (4 rakam)', pin_again: 'PIN tekrar', login_btn: 'Giriş yap',
+      login_note: 'Hesabın yoksa sana gönderilen davet bağlantısını aç.',
+      reg_title: 'Hoş geldin', reg_help: 'Bir kullanıcı adı ve 4 haneli bir PIN seç. Bu cihaz bir daha sormaz; PIN sadece yeni bir cihazda giriş için gerekir — bir yere not et.',
+      reg_btn: 'Hesabı oluştur', setup_title: 'Kullanıcı adını ve PIN’ini seç',
+      setup_help: 'Tüm verilerin olduğu gibi kalır. PIN sadece yeni bir cihazda giriş için gerekir — bir yere not et.', setup_btn: 'Kaydet',
+      user_taken: 'Bu kullanıcı adı alınmış.', user_bad: '3–24 karakter: harf, rakam, nokta, alt çizgi, tire.', user_ok: 'Uygun',
+      pin_bad: 'PIN tam olarak 4 rakam olmalı.', pin_mismatch: 'PIN’ler aynı değil.',
+      dev_title: 'Bu cihazda giriş yap', dev_help: 'Bu bağlantı bu cihazı “{u}” hesabına bağlar. Bir kez kullanılabilir.', dev_btn: '“{u}” olarak devam et',
+      link_invalid: 'Bu bağlantı artık geçerli değil (kullanılmış ya da süresi dolmuş).', to_login: 'Giriş ekranına git',
+      welcome_title: 'Başlangıç', prog_title: 'Bir başlangıç programı seç', prog_help: 'Program şablonlara dönüşür; sonra istediğin gibi değiştirebilirsin.',
+      prog_full: 'Tüm vücut (haftada 3)', prog_ul: 'Üst / alt vücut (haftada 4)', prog_ppl: 'İtiş / Çekiş / Bacak', prog_cal: 'Başlangıç kalistenik', prog_none: 'Boş başla',
+      hist_title: 'Eski antrenmanların var mı?', hist_help: 'Notlarını bir yapay zekâ sohbetiyle dönüştürüp buraya aktarabilirsin.',
+      hist_now: 'Şimdi aktar', hist_later: 'Sonra (Araçlar → Veri)', welcome_go: 'Başla',
+      sec_account: 'Hesap', logged_in_as: '{u} olarak giriş yapıldı', change_pin: 'PIN’i değiştir', new_pin: 'Yeni PIN', pin_changed: 'PIN değiştirildi',
+      add_device: 'Başka bir cihaz ekle', add_device_help: 'Bu bağlantıyı diğer cihazda aç. 24 saat geçerli, tek kullanımlık.',
+      copy_link: 'Bağlantıyı kopyala', link_copied: 'Bağlantı kopyalandı', valid_until: '{when} kadar geçerli',
+      sessions: 'Giriş yapılmış cihazlar', logout: 'Çıkış yap', logout_all: 'Her yerden çıkış yap', logout_all_q: 'Bu cihaz dahil tüm cihazlardan çıkış yapılsın mı?',
+      sec_users: 'Kullanıcılar', invite_btn: '+ Davet bağlantısı', invite_help: 'Bağlantıyı davet ettiğin kişiye gönder. 7 gün geçerli, tek kullanımlık.',
+      pending_invites: 'Bekleyen davetler', revoke: 'İptal et', no_username: '(kullanıcı adı seçilmedi)', owner_tag: 'sahip', user_workouts: '{n} antrenman', login_wrong: 'Kullanıcı adı ya da PIN yanlış.', login_locked: 'Çok fazla yanlış PIN. {n} dakika sonra tekrar dene.',
+      locked_warn: 'Çok fazla yanlış PIN denemesi', unlock: 'Kilidi aç', recovery: 'Kurtarma bağlantısı',
+      recovery_help: 'Bu bağlantıyı {u} kişisine gönder: yeni cihazında hesabına girer. 7 gün geçerli.', created: 'oluşturuldu {when}',
+      ai_import: 'Geçmişini içe aktar (yapay zekâ ile)', restore_title: 'Dosyadan içe aktar', ai_title: 'Geçmişini içe aktar',
+      ai_step1: '1. Bu metni kopyala', ai_step1_help: 'Claude, ChatGPT ya da başka bir sohbet botuna yapıştır, altına da eski antrenman notlarını ekle.',
+      copy_prompt: 'Metni kopyala', ai_step2: '2. Botun cevabını buraya yapıştır', ai_check: 'Kontrol et',
+      ai_bad: 'Cevapta geçerli veri bulunamadı. Botun verdiği kod bloğunun tamamını yapıştır.', ai_step3: '3. Kontrol et ve içe aktar',
+      ai_summary: '{n} antrenman, {s} set · {from} – {to}', ai_warnings: 'Botun notları', ai_skipped: '{n} geçersiz kayıt atlandı',
+      ai_mapping: 'Hareket eşleştirme', ai_mapping_help: 'Her ismin hangi harekete eşlendiğine bak; yanlışsa değiştir.',
+      ai_keep: 'Kendi hareketim olarak tut', ai_own_new: 'yeni hareket', change: 'Değiştir', ai_sample: 'Örnek antrenmanlar',
+      ai_import_btn: '{n} antrenmanı içe aktar', ai_done: '{w} antrenman eklendi, {k} zaten vardı.', ai_guess: 'tahmin',
       pick_ph: 'Hareket ara (örn. lat, şınav, rdl)', yours: 'seninki', new_custom: 'Yeni hareket ekle: “{q}”', no_match: 'Eşleşme yok.',
       bw_saved: 'Kilo kaydedildi', bw_history: 'Kilo geçmişi', bw_add: 'Kilo ekle', bw_none: 'Henüz kilo kaydı yok.',
       import_title: 'İçe aktar', import_help: 'Bir içe aktarma dosyası (.json) seç. İki kez yüklemek kopya oluşturmaz.',
@@ -100,6 +129,35 @@
       ex_next: 'next time', ex_comment: 'comment', ex_session: 'Session comment', ex_question: 'My question / comment:',
       mock_mode: 'Demo mode: made-up data, no server.',
       finish_first: 'Save or discard the open workout first.',
+      auth_login_title: 'Log in', username: 'Username', pin: 'PIN (4 digits)', pin_again: 'PIN again', login_btn: 'Log in',
+      login_note: 'No account yet? Open the invite link you were sent.',
+      reg_title: 'Welcome', reg_help: 'Choose a username and a 4-digit PIN. This device will not ask again; the PIN is only needed to log in on a new device — write it down.',
+      reg_btn: 'Create account', setup_title: 'Choose your username and PIN',
+      setup_help: 'All your data stays as it is. The PIN is only needed on a new device — write it down.', setup_btn: 'Save',
+      user_taken: 'That username is taken.', user_bad: '3–24 characters: letters, digits, dot, underscore, hyphen.', user_ok: 'Available',
+      pin_bad: 'The PIN must be exactly 4 digits.', pin_mismatch: 'The PINs do not match.',
+      dev_title: 'Log in on this device', dev_help: 'This link logs this device into the account “{u}”. It works once.', dev_btn: 'Continue as “{u}”',
+      link_invalid: 'This link is not valid any more (already used or expired).', to_login: 'Go to log in',
+      welcome_title: 'Getting started', prog_title: 'Pick a starting program', prog_help: 'The program becomes templates you can change any time.',
+      prog_full: 'Full body (3 days)', prog_ul: 'Upper / Lower (4 days)', prog_ppl: 'Push / Pull / Legs', prog_cal: 'Beginner calisthenics', prog_none: 'Start empty',
+      hist_title: 'Do you have old workouts?', hist_help: 'You can convert your notes with an AI chatbot and bring them in here.',
+      hist_now: 'Import now', hist_later: 'Later (Tools → Data)', welcome_go: 'Start',
+      sec_account: 'Account', logged_in_as: 'Logged in as {u}', change_pin: 'Change PIN', new_pin: 'New PIN', pin_changed: 'PIN changed',
+      add_device: 'Add another device', add_device_help: 'Open this link on the other device. Valid 24 hours, works once.',
+      copy_link: 'Copy link', link_copied: 'Link copied', valid_until: 'valid until {when}',
+      sessions: 'Logged-in devices', logout: 'Log out', logout_all: 'Log out everywhere', logout_all_q: 'Log out on all devices, including this one?',
+      sec_users: 'Users', invite_btn: '+ Invite link', invite_help: 'Send the link to the person you invite. Valid 7 days, works once.',
+      pending_invites: 'Pending invites', revoke: 'Revoke', no_username: '(no username yet)', owner_tag: 'owner', user_workouts: '{n} workouts', login_wrong: 'Username or PIN is wrong.', login_locked: 'Too many wrong PINs. Try again in {n} minutes.',
+      locked_warn: 'Too many wrong PIN attempts', unlock: 'Unlock', recovery: 'Recovery link',
+      recovery_help: 'Send this link to {u}: it logs their new device into their account. Valid 7 days.', created: 'created {when}',
+      ai_import: 'Import your history (with AI)', restore_title: 'Import from file', ai_title: 'Import your history',
+      ai_step1: '1. Copy this text', ai_step1_help: 'Paste it into Claude, ChatGPT or another chatbot, and add your old workout notes below it.',
+      copy_prompt: 'Copy text', ai_step2: '2. Paste the chatbot’s answer here', ai_check: 'Check',
+      ai_bad: 'No valid data found in the answer. Paste the whole code block the chatbot gave you.', ai_step3: '3. Review and import',
+      ai_summary: '{n} workouts, {s} sets · {from} – {to}', ai_warnings: 'Notes from the chatbot', ai_skipped: '{n} invalid entries skipped',
+      ai_mapping: 'Exercise matching', ai_mapping_help: 'Check which exercise each name was matched to; change it if wrong.',
+      ai_keep: 'Keep as my own exercise', ai_own_new: 'new exercise', change: 'Change', ai_sample: 'Sample workouts',
+      ai_import_btn: 'Import {n} workouts', ai_done: 'Added {w} workouts; {k} were already there.', ai_guess: 'guess',
       pick_ph: 'Search exercises (e.g. lat, push-up, rdl)', yours: 'yours', new_custom: 'Add new exercise: “{q}”', no_match: 'No match.',
       bw_saved: 'Body weight saved', bw_history: 'Body weight history', bw_add: 'Add body weight', bw_none: 'No body weight entries yet.',
       import_title: 'Import', import_help: 'Choose an import file (.json). Importing the same file twice creates no duplicates.',
@@ -248,15 +306,19 @@
   function api(route, params, body) {
     var qs = '';
     if (params) for (var k in params) if (params[k] != null) qs += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
-    if (MOCK) return loadMock().then(function () { return window.GymMock.call(route, params || {}, body); });
+    if (MOCK) return loadMock().then(function () { return window.GymMock.call(route, params || {}, body); })
+      .catch(function (e) { if (e.status === 401 && route !== 'me' && route !== 'login') sessionLost(); throw e; });
     var opts = { method: body ? 'POST' : 'GET', credentials: 'same-origin', cache: 'no-store', headers: {} };
     if (body) { opts.headers['Content-Type'] = 'application/json'; opts.headers['X-Gym'] = '1'; opts.body = JSON.stringify(body); }
     return fetch('/api.ashx?r=' + route + qs, opts).then(function (res) {
-      if (res.status === 403) { var e = new Error(t('not_enrolled')); e.status = 403; throw e; }
       return res.text().then(function (txt) {
         var data = null;
         try { data = txt ? JSON.parse(txt) : {}; } catch (x) { /* not JSON */ }
-        if (!res.ok) { var err = new Error((data && data.error) || ('HTTP ' + res.status)); err.status = res.status; throw err; }
+        if (!res.ok) {
+          var err = new Error((data && data.error) || ('HTTP ' + res.status)); err.status = res.status;
+          if (res.status === 401 && route !== 'me' && route !== 'login') sessionLost();
+          throw err;
+        }
         return data;
       });
     }, function () { var e = new Error(t('offline')); e.offline = true; throw e; });
@@ -275,7 +337,9 @@
     justSaved: null,      // { exercises: [ids], templating }
     exportRange: store.get('gym.exportRange') || 'since',
     exportFrom: null, exportTo: null,
-    settings: { editEx: null, editTpl: null, confirmDevice: null }
+    settings: { editEx: null, editTpl: null },
+    user: null,           // { id, username, isOwner, needsSetup } from r=me
+    auth: null            // login screen mode while logged out: login / register / device / setup / welcome / invalid
   };
 
   var saveDraftTimer = null;
@@ -374,7 +438,7 @@
   }
 
   function refreshStart() {
-    return api('start').then(function (d) { S.start = d; autoLink(); }).catch(function (e) { if (e.status === 403) showLocked(); else fail(e); });
+    return api('start').then(function (d) { S.start = d; autoLink(); }).catch(function (e) { if (e.status !== 401) fail(e); });
   }
 
   // Every new body weight value becomes a dated history entry right away (one per day; the latest value wins).
@@ -418,10 +482,12 @@
   }
 
   function render() {
+    if (S.auth) return renderAuth();
     renderChrome();
     var main = $('#main');
     main.innerHTML = '';
     if (S.overlay && S.overlay.type === 'exhist') return renderExerciseHistory(main);
+    if (S.overlay && S.overlay.type === 'aiimport') return renderAiImport(main);
     if (S.tab === 'log') return S.draft ? renderWorkout(main) : renderStart(main);
     if (S.tab === 'history') return renderHistory(main);
     if (S.tab === 'stats') return renderStats(main);
@@ -432,11 +498,6 @@
     S.tab = tab; S.overlay = null;
     render();
     window.scrollTo(0, 0);
-  }
-
-  function showLocked() {
-    $('#main').innerHTML = '';
-    append($('#main'), h('p', { class: 'empty', text: t('not_enrolled') }));
   }
 
   // ===================================================================== sets: formatting and comparison
@@ -854,7 +915,7 @@
 
   var syncing = false;
   function syncQueue(manual) {
-    if (syncing || !S.queue.length) return;
+    if (syncing || !S.queue.length || !S.user || S.auth) return;
     syncing = true;
     var next = function () {
       if (!S.queue.length) { syncing = false; toast(t('synced')); refreshStart().then(render); return; }
@@ -1155,7 +1216,8 @@
 
     main.appendChild(renderTemplatesSettings());
     main.appendChild(renderData());
-    main.appendChild(renderDevicesSettings());
+    main.appendChild(renderAccount());
+    if (S.user && S.user.isOwner) main.appendChild(renderUsers());
   }
 
   function copyText(text, pre) {
@@ -1185,7 +1247,8 @@
     var sec = h('div', { class: 'group' }, h('h2', { class: 'group-title', text: t('sec_data') }),
       h('p', { class: 'muted small', text: t('sec_data_help') }),
       h('p', { class: 'section' }, h('a', { class: 'btn small', href: MOCK ? '#' : '/api.ashx?r=backup',
-        onclick: MOCK ? function (ev) { ev.preventDefault(); mockBackup(); } : null }, t('backup'))));
+        onclick: MOCK ? function (ev) { ev.preventDefault(); mockBackup(); } : null }, t('backup')),
+        ' ', h('button', { class: 'btn small primary', type: 'button', onclick: openAiImport }, t('ai_import'))));
     sec.appendChild(renderImport());
     return sec;
   }
@@ -1211,35 +1274,10 @@
       };
       reader.readAsText(f);
     });
-    return h('div', { class: 'section stack' }, h('h3', { class: 'sub', text: t('import_title') }),
+    return h('div', { class: 'section stack' }, h('h3', { class: 'sub', text: t('restore_title') }),
       h('p', { class: 'muted small', text: t('import_help') }), fileIn,
       S.importFile ? h('p', { class: 'small', text: S.importFile.name }) : null,
       btn, h('p', { class: 'small', role: 'status', text: S.importResult || '' }));
-  }
-
-  function renderDevicesSettings() {
-    var sec = h('div', { class: 'group' }, h('h2', { class: 'group-title', text: t('devices') }));
-    var st = S.settings;
-    if (!st.devices) { st.devices = 'loading'; api('devices').then(function (d) { st.devices = d; if (S.tab === 'export') render(); }).catch(fail); }
-    if (!st.devices || st.devices === 'loading') { sec.appendChild(h('p', { class: 'muted', text: t('loading') })); return sec; }
-    var list = h('div', { class: 'list' });
-    st.devices.devices.forEach(function (dv) {
-      var item = h('div', { class: 'item' },
-        h('div', { class: 'item-head' },
-          h('span', null, h('span', { class: 'item-title', text: dv.label }), dv.current ? h('span', { class: 'muted small', text: ' · ' + t('this_device') }) : null),
-          h('button', { class: 'btn small danger', type: 'button', onclick: function () { st.confirmDevice = dv.id; render(); } }, t('remove'))),
-        h('div', { class: 'note', text: t('last_seen', { when: relTime(dv.lastSeenAt) }) }));
-      if (st.confirmDevice === dv.id) {
-        item.appendChild(h('div', { class: 'confirm', style: 'margin-top:8px' }, h('span', { style: 'flex:1', text: dv.current ? t('remove_self_q') : t('remove_device_q') }),
-          h('button', { class: 'btn small danger', type: 'button', onclick: function () {
-            api('device-delete', null, { id: dv.id }).then(function () { st.confirmDevice = null; st.devices = null; if (dv.current) location.reload(); else render(); }).catch(fail);
-          } }, t('remove')),
-          h('button', { class: 'btn small', type: 'button', onclick: function () { st.confirmDevice = null; render(); } }, t('cancel'))));
-      }
-      list.appendChild(item);
-    });
-    sec.appendChild(list);
-    return sec;
   }
 
   function renderTemplatesSettings() {
@@ -1303,6 +1341,568 @@
 
   function swap(a, i, j) { var x = a[i]; a[i] = a[j]; a[j] = x; }
 
+  // ===================================================================== accounts (PLAN section 15)
+  function param(name) { var m = new RegExp('[?&]' + name + '=([^&#]*)').exec(location.search); return m ? decodeURIComponent(m[1]) : null; }
+  function dropParam(name) {
+    try { var u = new URL(location.href); u.searchParams.delete(name); history.replaceState(null, '', u.pathname + (u.search || '') + u.hash); } catch (e) { }
+  }
+  function setAuthMode(on) { $('#app').classList.toggle('auth', !!on); }
+
+  // The link people open: invite (new account) or device link (existing account).
+  function linkFor(token) { return location.origin + '/?i=' + token; }
+
+  function boot() {
+    api('me').then(function (d) {
+      S.user = d.user;
+      dropParam('i');
+      if (S.user.needsSetup) { showAuth('setup'); return; }
+      enterApp();
+    }).catch(function (e) {
+      if (e.status !== 401) { setAuthMode(true); $('#main').innerHTML = ''; append($('#main'), h('p', { class: 'empty', text: e.offline ? t('offline') : t('error', { msg: e.message }) })); return; }
+      var tok = param('i');
+      if (!tok) { showAuth('login'); return; }
+      api('invite-check', { t: tok }).then(function (inv) {
+        S.invite = { token: tok, kind: inv.kind, username: inv.username };
+        showAuth(inv.kind === 'new' ? 'register' : 'device');
+      }).catch(function () { showAuth('invalid'); });
+    });
+  }
+
+  function enterApp() {
+    setAuthMode(false);
+    S.auth = null;
+    // A draft or unsent workouts in this browser belong to the account that made them.
+    var owner = store.get('gym.localUser');
+    if (owner != null && owner !== S.user.id) { S.draft = null; S.queue = []; store.del('gym.draft'); store.del('gym.queue'); }
+    store.set('gym.localUser', S.user.id);
+    refreshStart().then(function () { if (S.start) render(); syncQueue(false); });
+  }
+
+  // Called when the API says the session is gone (logged out elsewhere, removed device).
+  function sessionLost() {
+    if (S.auth) return;
+    S.user = null; S.start = null; S.overlay = null; S.tab = 'log';
+    showAuth('login');
+  }
+
+  function showAuth(mode) {
+    S.auth = mode;
+    setAuthMode(true);
+    renderAuth();
+  }
+
+  function authError(e) {
+    if (e.offline) return t('offline');
+    if (e.status === 401) return t('login_wrong');
+    if (e.status === 429) { var m = /(\d+)/.exec(e.message || ''); return t('login_locked', { n: m ? m[1] : '?' }); }
+    if (e.status === 409) return t('user_taken');
+    if (e.status === 404) return t('link_invalid');
+    return e.message;
+  }
+
+  function pinInput(label) {
+    return h('input', { class: 'input pin', type: 'password', inputmode: 'numeric', pattern: '[0-9]*', maxlength: '4', autocomplete: 'off', 'aria-label': label, placeholder: '••••' });
+  }
+
+  function renderAuth() {
+    renderChrome();
+    var main = $('#main');
+    main.innerHTML = '';
+    var mode = S.auth;
+    var box = h('div', { class: 'auth-box' });
+    main.appendChild(box);
+    var msg = h('p', { class: 'auth-msg', role: 'alert' });
+
+    if (mode === 'invalid') {
+      setTitle('auth_login_title');
+      append(box, [h('p', { class: 'auth-lead', text: t('link_invalid') }),
+        h('button', { class: 'btn primary block', type: 'button', onclick: function () { dropParam('i'); showAuth('login'); } }, t('to_login'))]);
+      return;
+    }
+
+    if (mode === 'device') {
+      setTitle('dev_title');
+      var go = h('button', { class: 'btn primary block', type: 'button' }, t('dev_btn', { u: S.invite.username || '' }));
+      go.addEventListener('click', function () {
+        go.disabled = true;
+        api('redeem', null, { token: S.invite.token }).then(function (d) { S.user = d.user; dropParam('i'); if (d.user.needsSetup) showAuth('setup'); else enterApp(); })
+          .catch(function (e) { go.disabled = false; msg.textContent = authError(e); });
+      });
+      append(box, [h('p', { class: 'auth-lead', text: t('dev_help', { u: S.invite.username || '' }) }), go, msg]);
+      return;
+    }
+
+    if (mode === 'login') {
+      setTitle('auth_login_title');
+      var userIn = h('input', { class: 'input', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '24' });
+      var pinIn = pinInput(t('pin'));
+      var btn = h('button', { class: 'btn primary block', type: 'submit' }, t('login_btn'));
+      append(box, h('form', { class: 'stack', onsubmit: function (ev) {
+        ev.preventDefault();
+        msg.textContent = '';
+        btn.disabled = true;
+        api('login', null, { username: userIn.value.trim(), pin: pinIn.value }).then(function (d) {
+          S.user = d.user; if (d.user.needsSetup) showAuth('setup'); else enterApp();
+        }).catch(function (e) { btn.disabled = false; pinIn.value = ''; msg.textContent = authError(e); });
+      } },
+        h('label', { class: 'field' }, h('span', { text: t('username') }), userIn),
+        h('label', { class: 'field' }, h('span', { text: t('pin') }), pinIn), btn, msg,
+        h('p', { class: 'muted small', text: t('login_note') })));
+      setTimeout(function () { userIn.focus(); }, 0);
+      return;
+    }
+
+    if (mode === 'register' || mode === 'setup') {
+      setTitle(mode === 'register' ? 'reg_title' : 'setup_title');
+      var uIn = h('input', { class: 'input', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '24' });
+      var uHint = h('p', { class: 'field-hint small' });
+      var p1 = pinInput(t('pin')), p2 = pinInput(t('pin_again'));
+      var submit = h('button', { class: 'btn primary block', type: 'submit' }, t(mode === 'register' ? 'reg_btn' : 'setup_btn'));
+      var checkTimer = null;
+      uIn.addEventListener('input', function () {
+        clearTimeout(checkTimer);
+        var v = uIn.value.trim();
+        uHint.textContent = ''; uHint.className = 'field-hint small';
+        if (!v) return;
+        if (!/^[\p{L}\p{N}._-]{3,24}$/u.test(v)) { uHint.textContent = t('user_bad'); uHint.className = 'field-hint small bad'; return; }
+        if (mode !== 'register') return;
+        checkTimer = setTimeout(function () {
+          api('invite-check', { t: S.invite.token, u: v }).then(function (r) {
+            if (uIn.value.trim() !== v) return;
+            uHint.textContent = r.usernameFree ? t('user_ok') : t('user_taken');
+            uHint.className = 'field-hint small ' + (r.usernameFree ? 'good' : 'bad');
+          }).catch(function () { });
+        }, 350);
+      });
+      append(box, h('form', { class: 'stack', onsubmit: function (ev) {
+        ev.preventDefault();
+        msg.textContent = '';
+        var u = uIn.value.trim();
+        if (!/^[\p{L}\p{N}._-]{3,24}$/u.test(u)) { msg.textContent = t('user_bad'); uIn.focus(); return; }
+        if (!/^\d{4}$/.test(p1.value)) { msg.textContent = t('pin_bad'); p1.focus(); return; }
+        if (p1.value !== p2.value) { msg.textContent = t('pin_mismatch'); p2.value = ''; p2.focus(); return; }
+        submit.disabled = true;
+        var call = mode === 'register' ? api('register', null, { token: S.invite.token, username: u, pin: p1.value }) : api('onboard', null, { username: u, pin: p1.value });
+        call.then(function (d) {
+          S.user = d.user; dropParam('i');
+          if (mode === 'register') { S.onboard = { program: 'full' }; showAuth('welcome'); } else enterApp();
+        }).catch(function (e) { submit.disabled = false; msg.textContent = authError(e); });
+      } },
+        h('p', { class: 'muted', text: t(mode === 'register' ? 'reg_help' : 'setup_help') }),
+        h('label', { class: 'field' }, h('span', { text: t('username') }), uIn), uHint,
+        h('div', { class: 'start-grid' }, h('label', { class: 'field' }, h('span', { text: t('pin') }), p1), h('label', { class: 'field' }, h('span', { text: t('pin_again') }), p2)),
+        submit, msg));
+      setTimeout(function () { uIn.focus(); }, 0);
+      return;
+    }
+
+    if (mode === 'welcome') renderWelcome(box);
+  }
+
+  // ---- onboarding screen 2: starting program + history import ----
+  var PROGRAMS = {
+    full: [['Full body A', 'Tüm vücut A', ['back-squat', 'bench-press', 'barbell-row', 'dumbbell-lateral-raise', 'cable-curl', 'triceps-pushdown', 'plank']],
+           ['Full body B', 'Tüm vücut B', ['romanian-deadlift', 'overhead-press', 'lat-pulldown', 'incline-dumbbell-press', 'lying-leg-curl', 'hammer-curl', 'hanging-knee-raise']]],
+    ul: [['Upper A', 'Üst vücut A', ['bench-press', 'barbell-row', 'overhead-press', 'lat-pulldown', 'cable-curl', 'triceps-pushdown']],
+         ['Lower A', 'Alt vücut A', ['back-squat', 'romanian-deadlift', 'leg-press', 'lying-leg-curl', 'standing-calf-raise', 'hanging-knee-raise']],
+         ['Upper B', 'Üst vücut B', ['incline-dumbbell-press', 'chest-supported-row', 'dumbbell-shoulder-press', 'wide-grip-lat-pulldown', 'hammer-curl', 'overhead-cable-extension']],
+         ['Lower B', 'Alt vücut B', ['deadlift', 'bulgarian-split-squat', 'leg-extension', 'seated-leg-curl', 'seated-calf-raise', 'cable-crunch']]],
+    ppl: [['Push', 'İtiş', ['bench-press', 'incline-dumbbell-press', 'overhead-press', 'dumbbell-lateral-raise', 'triceps-pushdown', 'overhead-cable-extension']],
+          ['Pull', 'Çekiş', ['lat-pulldown', 'barbell-row', 'seated-cable-row', 'face-pull', 'barbell-curl', 'hammer-curl']],
+          ['Legs', 'Bacak', ['back-squat', 'romanian-deadlift', 'leg-press', 'leg-extension', 'lying-leg-curl', 'standing-calf-raise']]],
+    cal: [['Calisthenics A', 'Kalistenik A', ['negative-pull-up', 'push-up', 'inverted-row', 'bodyweight-squat', 'plank']],
+          ['Calisthenics B', 'Kalistenik B', ['dead-hang', 'pike-push-up', 'bench-dip', 'reverse-lunge', 'glute-bridge', 'hollow-hold']]]
+  };
+
+  function applyProgram(key) {
+    var prog = PROGRAMS[key];
+    if (!prog || !CAT) return Promise.resolve();
+    var seen = {}, exs = [];
+    prog.forEach(function (tp) { tp[2].forEach(function (id) { var c = CAT.byId[id]; if (c && !seen[id]) { seen[id] = 1; exs.push({ name: c.en, kind: c.kind, catalogId: id }); } }); });
+    return api('import', null, { format: 'gym-helper-import-1', exercises: exs,
+      templates: prog.map(function (tp) { return { name: lang === 'tr' ? tp[1] : tp[0], exercises: tp[2].filter(function (id) { return CAT.byId[id]; }).map(function (id) { return CAT.byId[id].en; }) }; }) });
+  }
+
+  function renderWelcome(box) {
+    setTitle('welcome_title');
+    var ob = S.onboard || (S.onboard = { program: 'full' });
+    var cards = h('div', { class: 'choice-list', role: 'radiogroup', 'aria-label': t('prog_title') });
+    ['full', 'ul', 'ppl', 'cal', 'none'].forEach(function (k) {
+      var names = k === 'none' ? '' : PROGRAMS[k].map(function (tp) { return lang === 'tr' ? tp[1] : tp[0]; }).join(' · ');
+      cards.appendChild(h('button', { class: 'choice', type: 'button', role: 'radio', 'aria-checked': ob.program === k ? 'true' : 'false',
+        onclick: function () { ob.program = k; renderAuth(); } }, h('span', { class: 'choice-title', text: t('prog_' + k) }), names ? h('span', { class: 'choice-sub', text: names }) : null));
+    });
+    function finish(thenImport) {
+      buttons.forEach(function (b) { b.disabled = true; });
+      applyProgram(ob.program).then(function () {
+        S.onboard = null;
+        enterApp();
+        if (thenImport) { S.tab = 'export'; openAiImport(); }
+      }).catch(function (e) { buttons.forEach(function (b) { b.disabled = false; }); fail(e); });
+    }
+    var buttons = [
+      h('button', { class: 'btn primary', type: 'button', onclick: function () { finish(true); } }, t('hist_now')),
+      h('button', { class: 'btn', type: 'button', onclick: function () { finish(false); } }, t('hist_later'))
+    ];
+    append(box, [
+      h('h3', { class: 'sub', text: t('prog_title') }), h('p', { class: 'muted small', text: t('prog_help') }), cards,
+      h('h3', { class: 'sub', style: 'margin-top:22px', text: t('hist_title') }), h('p', { class: 'muted small', text: t('hist_help') }),
+      h('div', { class: 'row' }, buttons)]);
+  }
+
+  // ---- Tools: Account ----
+  function shareLink(token, expiresAt, help) {
+    var url = linkFor(token);
+    var input = h('input', { class: 'input', readonly: true, value: url, onfocus: function () { input.select(); } });
+    var btn = h('button', { class: 'btn small primary', type: 'button' }, t('copy_link'));
+    btn.addEventListener('click', function () { copyText(url, null).then(function (ok) { toast(ok ? t('link_copied') : t('copy_failed'), !ok); }); });
+    return h('div', { class: 'notice stack', style: 'margin-top:10px' }, h('p', { class: 'small', text: help }), input,
+      h('div', { class: 'spread' }, h('span', { class: 'muted small', text: t('valid_until', { when: relTime(expiresAt) }) }), btn));
+  }
+
+  function renderAccount() {
+    var st = S.settings;
+    var sec = h('div', { class: 'group' }, h('h2', { class: 'group-title', text: t('sec_account') }));
+    if (!st.account) { st.account = 'loading'; api('account').then(function (d) { st.account = d; if (S.tab === 'export') render(); }).catch(fail); }
+    if (st.account === 'loading') { sec.appendChild(h('p', { class: 'muted', text: t('loading') })); return sec; }
+    var acc = st.account;
+    sec.appendChild(h('p', { text: t('logged_in_as', { u: acc.user.username }) + (acc.user.isOwner ? ' · ' + t('owner_tag') : '') }));
+
+    // change PIN
+    if (st.pinOpen) {
+      var p1 = pinInput(t('new_pin')), p2 = pinInput(t('pin_again'));
+      var pmsg = h('p', { class: 'auth-msg', role: 'alert' });
+      sec.appendChild(h('form', { class: 'stack section', onsubmit: function (ev) {
+        ev.preventDefault();
+        if (!/^\d{4}$/.test(p1.value)) { pmsg.textContent = t('pin_bad'); return; }
+        if (p1.value !== p2.value) { pmsg.textContent = t('pin_mismatch'); return; }
+        api('pin-change', null, { pin: p1.value }).then(function () { st.pinOpen = false; toast(t('pin_changed')); render(); }).catch(fail);
+      } }, h('div', { class: 'start-grid' }, h('label', { class: 'field' }, h('span', { text: t('new_pin') }), p1), h('label', { class: 'field' }, h('span', { text: t('pin_again') }), p2)),
+        pmsg, h('div', { class: 'row' }, h('button', { class: 'btn small primary', type: 'submit' }, t('save')),
+          h('button', { class: 'btn small ghost', type: 'button', onclick: function () { st.pinOpen = false; render(); } }, t('cancel')))));
+    }
+    sec.appendChild(h('div', { class: 'row section' },
+      st.pinOpen ? null : h('button', { class: 'btn small', type: 'button', onclick: function () { st.pinOpen = true; render(); } }, t('change_pin')),
+      h('button', { class: 'btn small', type: 'button', onclick: function () {
+        api('device-link', null, {}).then(function (d) { st.deviceLink = d; render(); }).catch(fail);
+      } }, t('add_device'))));
+    if (st.deviceLink) sec.appendChild(shareLink(st.deviceLink.token, st.deviceLink.expiresAt, t('add_device_help')));
+
+    // sessions
+    sec.appendChild(h('h3', { class: 'sub', style: 'margin-top:18px', text: t('sessions') }));
+    var list = h('div', { class: 'list' });
+    acc.sessions.forEach(function (sv) {
+      var item = h('div', { class: 'item' },
+        h('div', { class: 'item-head' },
+          h('span', null, h('span', { class: 'item-title', text: sv.label || '—' }), sv.current ? h('span', { class: 'muted small', text: ' · ' + t('this_device') }) : null),
+          sv.current ? null : h('button', { class: 'btn small danger', type: 'button', onclick: function () { st.confirmSession = sv.id; render(); } }, t('remove'))),
+        h('div', { class: 'note', text: t('last_seen', { when: relTime(sv.lastSeenAt) }) }));
+      if (st.confirmSession === sv.id) {
+        item.appendChild(h('div', { class: 'confirm', style: 'margin-top:8px' }, h('span', { style: 'flex:1', text: t('remove_device_q') }),
+          h('button', { class: 'btn small danger', type: 'button', onclick: function () {
+            api('session-delete', null, { id: sv.id }).then(function () { st.confirmSession = null; st.account = null; render(); }).catch(fail);
+          } }, t('remove')),
+          h('button', { class: 'btn small', type: 'button', onclick: function () { st.confirmSession = null; render(); } }, t('cancel'))));
+      }
+      list.appendChild(item);
+    });
+    sec.appendChild(list);
+
+    // log out
+    var out = h('div', { class: 'row section' },
+      h('button', { class: 'btn small', type: 'button', onclick: function () {
+        leave('logout');
+      } }, t('logout')),
+      h('button', { class: 'btn small danger', type: 'button', onclick: function () { st.confirmLogoutAll = true; render(); } }, t('logout_all')));
+    sec.appendChild(out);
+    if (st.confirmLogoutAll) {
+      sec.appendChild(h('div', { class: 'confirm', style: 'margin-top:8px' }, h('span', { style: 'flex:1', text: t('logout_all_q') }),
+        h('button', { class: 'btn small danger', type: 'button', onclick: function () {
+          leave('logout-all');
+        } }, t('logout_all')),
+        h('button', { class: 'btn small', type: 'button', onclick: function () { st.confirmLogoutAll = false; render(); } }, t('cancel'))));
+    }
+    return sec;
+  }
+
+  function leave(route) {
+    if (S.queue.length) { toast(t('not_synced', { n: S.queue.length }), true); return; }
+    api(route, null, {}).then(function () {
+      S.settings = { editEx: null, editTpl: null }; S.user = null; S.start = null; S.history = null; S.stats = null; S.exp = null; S.overlay = null;
+      S.draft = null; store.del('gym.draft'); S.tab = 'log';
+      showAuth('login');
+    }).catch(fail);
+  }
+
+  // ---- Tools: Users (owner) ----
+  function renderUsers() {
+    var st = S.settings;
+    var sec = h('div', { class: 'group' }, h('div', { class: 'spread' }, h('h2', { class: 'group-title', text: t('sec_users') }),
+      h('button', { class: 'btn small', type: 'button', onclick: function () {
+        api('invite-create', null, {}).then(function (d) { st.newInvite = d; st.users = null; render(); }).catch(fail);
+      } }, t('invite_btn'))));
+    if (st.newInvite) sec.appendChild(shareLink(st.newInvite.token, st.newInvite.expiresAt, t('invite_help')));
+    if (!st.users) { st.users = 'loading'; api('users').then(function (d) { st.users = d; if (S.tab === 'export') render(); }).catch(fail); }
+    if (st.users === 'loading') { sec.appendChild(h('p', { class: 'muted', text: t('loading') })); return sec; }
+
+    if (st.users.invites.length) {
+      sec.appendChild(h('h3', { class: 'sub', style: 'margin-top:16px', text: t('pending_invites') }));
+      var il = h('div', { class: 'list' });
+      st.users.invites.forEach(function (iv) {
+        il.appendChild(h('div', { class: 'item spread' },
+          h('span', { class: 'small', text: t('created', { when: relTime(iv.createdAt) }) + ' · ' + t('valid_until', { when: relTime(iv.expiresAt) }) }),
+          h('button', { class: 'btn small', type: 'button', onclick: function () {
+            api('invite-revoke', null, { id: iv.id }).then(function () { st.users = null; st.newInvite = null; render(); }).catch(fail);
+          } }, t('revoke'))));
+      });
+      sec.appendChild(il);
+    }
+
+    var ul = h('div', { class: 'list', style: 'margin-top:12px' });
+    st.users.users.forEach(function (u) {
+      var item = h('div', { class: 'item' },
+        h('div', { class: 'item-head' }, h('span', { class: 'item-title', text: u.username || t('no_username') }),
+          h('span', { class: 'muted small', text: (u.isOwner ? t('owner_tag') + ' · ' : '') + t('user_workouts', { n: u.workouts }) })),
+        h('div', { class: 'note', text: t('created', { when: relTime(u.createdAt) }) + ' · ' + t('last_seen', { when: relTime(u.lastSeenAt) }) }));
+      if (u.warning || u.lockedUntil) item.appendChild(h('p', { class: 'warn-line small', text: t('locked_warn') + ' (' + u.failedCount + ')' }));
+      if (!u.isOwner) {
+        item.appendChild(h('div', { class: 'actions' },
+          h('button', { class: 'btn small', type: 'button', onclick: function () {
+            api('user-recovery', null, { id: u.id }).then(function (d) { st.recovery = { userId: u.id, token: d.token, expiresAt: d.expiresAt }; render(); }).catch(fail);
+          } }, t('recovery')),
+          (u.failedCount || u.lockedUntil) ? h('button', { class: 'btn small', type: 'button', onclick: function () {
+            api('user-unlock', null, { id: u.id }).then(function () { st.users = null; render(); }).catch(fail);
+          } }, t('unlock')) : null));
+        if (st.recovery && st.recovery.userId === u.id) item.appendChild(shareLink(st.recovery.token, st.recovery.expiresAt, t('recovery_help', { u: u.username || '' })));
+      }
+      ul.appendChild(item);
+    });
+    sec.appendChild(ul);
+    return sec;
+  }
+
+  // ---- History import with an AI chatbot ----
+  function aiPrompt() {
+    var year = new Date().getFullYear();
+    return [
+      'Convert my workout notes (below) into JSON for a workout tracker. Reply with ONLY one JSON code block, nothing else.',
+      '',
+      'Format:',
+      '{',
+      '  "workouts": [',
+      '    { "date": "YYYY-MM-DD", "comment": "optional note about the whole session",',
+      '      "exercises": [',
+      '        { "name": "Bench press", "comment": "optional note about this exercise",',
+      '          "sets": [ { "weightKg": 45, "reps": 8 }, { "weightKg": 45, "reps": 7.5, "note": "optional note about this set" } ] },',
+      '        { "name": "Pull-up", "sets": [ { "reps": 10 } ] },',
+      '        { "name": "Plank", "sets": [ { "seconds": 60 } ] }',
+      '      ] }',
+      '  ],',
+      '  "bodyWeights": [ { "date": "YYYY-MM-DD", "kg": 75.5 } ],',
+      '  "warnings": [ "anything you were unsure about, with the original line" ]',
+      '}',
+      '',
+      'Rules:',
+      '- One workout per training day/session. Dates as YYYY-MM-DD. If the year is missing, work it out from the order of the notes; if that is impossible, use ' + year + '.',
+      '- One object per set. "10,9,8" means three sets of 10, 9 and 8 reps. In "8x3" or "3x8", the smaller number is usually the number of sets; decide from how the notes are written and add a warning when unsure.',
+      '- A weight applies to the reps after it until a new weight appears. Weights in kg; convert pounds to kg (round to 0.5). Leave out weightKg for bodyweight exercises.',
+      '- Half reps (like 7.5) are allowed. Timed sets use "seconds".',
+      '- Exercise names: use the common English gym name (e.g. "Lat pulldown", "Dumbbell lateral raise", "Romanian deadlift", "Push-up"), the same name every time for the same exercise. If you cannot tell what an exercise is, keep the original wording.',
+      '- Keep my own comments in "comment" or "note", in their original language. Do not invent, summarize or leave out any data.',
+      '- Add body weights only if the notes mention them.',
+      '',
+      'My notes:',
+      ''
+    ].join('\n');
+  }
+
+  function openAiImport() {
+    S.overlay = { type: 'aiimport', answer: '', parsed: null, map: null, picking: null, busy: false };
+    render(); window.scrollTo(0, 0);
+  }
+
+  function hash8(s) { var h1 = 5381; for (var i = 0; i < s.length; i++) h1 = ((h1 << 5) + h1 + s.charCodeAt(i)) >>> 0; return ('0000000' + h1.toString(16)).slice(-8); }
+
+  // Reads the chatbot's answer: finds the JSON, keeps only valid entries, counts what was skipped.
+  function parseAiAnswer(text) {
+    var a = text.indexOf('{'), b = text.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    var data;
+    try { data = JSON.parse(text.slice(a, b + 1)); } catch (e) { return null; }
+    if (!data || !Array.isArray(data.workouts)) return null;
+    var skipped = 0, workouts = [];
+    function num(v) { if (v == null || v === '') return null; var n = Number(String(v).replace(',', '.')); return isFinite(n) ? n : NaN; }
+    function str(v, max) { return typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null; }
+    data.workouts.slice(0, 3000).forEach(function (w) {
+      if (!w || !/^\d{4}-\d{2}-\d{2}$/.test(w.date || '') || isNaN(parseDate(w.date).getTime())) { skipped++; return; }
+      var exs = [];
+      (Array.isArray(w.exercises) ? w.exercises : []).forEach(function (e) {
+        var name = e && str(e.name, 100);
+        if (!name) { skipped++; return; }
+        var sets = [];
+        (Array.isArray(e.sets) ? e.sets : []).forEach(function (st) {
+          var reps = num(st && st.reps), kg = num(st && st.weightKg), sec = num(st && st.seconds);
+          if (isNaN(reps) || isNaN(kg) || isNaN(sec)) { skipped++; return; }
+          if (reps != null) reps = Math.round(reps * 2) / 2;
+          if ((reps == null || reps < 0.5 || reps > 999) && (sec == null || sec < 1 || sec > 3600)) { skipped++; return; }
+          if (kg != null && (kg < 0 || kg > 999)) { skipped++; return; }
+          sets.push({ weightKg: kg, reps: reps != null && reps >= 0.5 ? reps : null, durationSec: sec != null ? Math.round(sec) : null, note: str(st.note, 200) });
+        });
+        var comment = str(e.comment, 4000);
+        if (sets.length || comment) exs.push({ name: name, comment: comment, sets: sets });
+      });
+      if (exs.length) workouts.push({ date: w.date, comment: str(w.comment, 4000), exercises: exs });
+      else skipped++;
+    });
+    var bws = (Array.isArray(data.bodyWeights) ? data.bodyWeights : []).filter(function (x) {
+      var kg = x && num(x.kg); return x && /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') && kg >= 20 && kg <= 300;
+    }).map(function (x) { return { date: x.date, weightKg: num(x.kg) }; });
+    var warnings = (Array.isArray(data.warnings) ? data.warnings : []).filter(function (x) { return typeof x === 'string'; }).slice(0, 50);
+    if (!workouts.length) return null;
+    return { workouts: workouts, bodyWeights: bws, warnings: warnings, skipped: skipped };
+  }
+
+  // Suggests what each exercise name in the answer stands for: one of the user's exercises, a catalog entry, or a new one.
+  function initialMapping(parsed) {
+    var map = {}, order = [];
+    parsed.workouts.forEach(function (w) { w.exercises.forEach(function (e) { if (!map[e.name]) { map[e.name] = null; order.push(e.name); } }); });
+    order.forEach(function (n) {
+      var low = n.toLocaleLowerCase();
+      var own = exercises().filter(function (e) {
+        return e.name.toLocaleLowerCase() === low || (e.aliases || []).some(function (a) { return a.toLocaleLowerCase() === low; });
+      })[0];
+      if (own) { map[n] = { type: 'own', exerciseId: own.id }; return; }
+      var c = CAT && CAT.findByName(n);
+      if (c) { var mine = exercises().filter(function (e) { return e.catalogId === c.id; })[0]; map[n] = mine ? { type: 'own', exerciseId: mine.id } : { type: 'cat', catalogId: c.id }; return; }
+      var top = CAT ? CAT.search(n, exercises(), lang, 1)[0] : null;
+      if (top) { map[n] = top.exerciseId ? { type: 'own', exerciseId: top.exerciseId, guess: true } : { type: 'cat', catalogId: top.catalogId, guess: true }; return; }
+      map[n] = { type: 'new' };
+    });
+    return { map: map, order: order };
+  }
+
+  function mappingLabel(m) {
+    if (m.type === 'own') return nameOf(m.exerciseId, '?');
+    if (m.type === 'cat') { var c = CAT.byId[m.catalogId]; return c ? (lang === 'tr' ? c.tr : c.en) : '?'; }
+    return t('ai_own_new');
+  }
+
+  // 2 = timed, 1 = reps only, 0 = weight and reps
+  function kindOfSets(sets) {
+    if (sets.length && sets.every(function (s) { return s.durationSec != null && s.reps == null; })) return 2;
+    return sets.some(function (s) { return s.weightKg != null; }) || !sets.length ? 0 : 1;
+  }
+
+  function buildAiPayload(o) {
+    var parsed = o.parsed, map = o.map.map, exs = [], target = {};
+    o.map.order.forEach(function (n) {
+      var m = map[n];
+      if (m.type === 'cat') {
+        var c = CAT.byId[m.catalogId];
+        target[n] = c.en;
+        exs.push({ name: c.en, kind: c.kind, catalogId: c.id, aliases: n !== c.en ? [n] : [] });
+      } else if (m.type === 'own') {
+        var e = exerciseById(m.exerciseId);
+        target[n] = e.name;
+        exs.push({ name: e.name, kind: e.kind, aliases: n !== e.name ? [n] : [] });
+      } else {
+        var any = []; parsed.workouts.forEach(function (w) { w.exercises.forEach(function (x) { if (x.name === n) any = any.concat(x.sets); }); });
+        target[n] = n;
+        exs.push({ name: n, kind: kindOfSets(any), aliases: [] });
+      }
+    });
+    return {
+      format: 'gym-helper-import-1', exercises: exs, bodyWeights: parsed.bodyWeights,
+      workouts: parsed.workouts.map(function (w) {
+        var body = { date: w.date, comment: w.comment, exercises: w.exercises.map(function (e) { return { name: target[e.name], comment: e.comment, sets: e.sets }; }) };
+        return { clientId: 'ai-' + w.date + '-' + hash8(JSON.stringify(body)), date: w.date, comment: w.comment, exercises: body.exercises };
+      })
+    };
+  }
+
+  function renderAiImport(main) {
+    var o = S.overlay;
+    setTitle('ai_title');
+    main.appendChild(h('div', { class: 'section' },
+      h('button', { class: 'btn small ghost', type: 'button', onclick: function () { S.overlay = null; render(); } }, t('back')),
+      h('h2', { style: 'margin-top:10px;font-size:1.25rem', text: t('ai_title') })));
+
+    // step 1: prompt
+    var promptText = aiPrompt();
+    var pre = h('pre', { class: 'preview', tabindex: '0', text: promptText });
+    var cbtn = h('button', { class: 'btn small primary', type: 'button' }, t('copy_prompt'));
+    cbtn.addEventListener('click', function () { copyText(promptText, pre).then(function (ok) { toast(ok ? t('copied') : t('copy_failed'), !ok); }); });
+    main.appendChild(h('div', { class: 'section stack' }, h('h3', { class: 'sub', text: t('ai_step1') }), h('p', { class: 'muted small', text: t('ai_step1_help') }), cbtn, pre));
+
+    // step 2: answer
+    var ta = h('textarea', { class: 'textarea', rows: '6', value: o.answer, placeholder: '{ "workouts": [ … ] }', spellcheck: 'false',
+      oninput: function () { o.answer = ta.value; } });
+    var check = h('button', { class: 'btn small', type: 'button' }, t('ai_check'));
+    check.addEventListener('click', function () {
+      var parsed = parseAiAnswer(ta.value);
+      if (!parsed) { o.parsed = null; o.map = null; toast(t('ai_bad'), true); render(); return; }
+      o.parsed = parsed; o.map = initialMapping(parsed); o.picking = null;
+      render();
+    });
+    main.appendChild(h('div', { class: 'section stack' }, h('h3', { class: 'sub', text: t('ai_step2') }), ta, check));
+
+    if (!o.parsed) return;
+    var p = o.parsed;
+
+    // step 3: preview
+    var dates = p.workouts.map(function (w) { return w.date; }).sort();
+    var nSets = 0; p.workouts.forEach(function (w) { w.exercises.forEach(function (e) { nSets += e.sets.length; }); });
+    var prev = h('div', { class: 'section stack' }, h('h3', { class: 'sub', text: t('ai_step3') }),
+      h('p', { class: 'notice', text: t('ai_summary', { n: p.workouts.length, s: nSets, from: dates[0], to: dates[dates.length - 1] }) + (p.skipped ? ' · ' + t('ai_skipped', { n: p.skipped }) : '') }));
+    if (p.warnings.length) {
+      var wl = h('ul', { class: 'small warn-list' });
+      p.warnings.forEach(function (w) { wl.appendChild(h('li', { text: w })); });
+      prev.appendChild(h('div', null, h('p', { class: 'small', style: 'font-weight:650', text: t('ai_warnings') }), wl));
+    }
+
+    // exercise matching
+    prev.appendChild(h('p', { class: 'small', style: 'font-weight:650;margin-top:8px', text: t('ai_mapping') }));
+    prev.appendChild(h('p', { class: 'muted small', text: t('ai_mapping_help') }));
+    var ml = h('div', { class: 'list' });
+    o.map.order.forEach(function (n) {
+      var m = o.map.map[n];
+      var row = h('div', { class: 'item' },
+        h('div', { class: 'spread' },
+          h('span', { class: 'small' }, h('span', { text: n }), ' → ', h('strong', { text: mappingLabel(m) }), m.guess ? h('span', { class: 'muted', text: ' (' + t('ai_guess') + ')' }) : null),
+          h('button', { class: 'btn small ghost', type: 'button', onclick: function () { o.picking = o.picking === n ? null : n; render(); } }, t('change'))));
+      if (o.picking === n) {
+        row.appendChild(exercisePicker(function (r) {
+          if (r.custom) o.map.map[n] = { type: 'new' };
+          else if (r.exerciseId) o.map.map[n] = { type: 'own', exerciseId: r.exerciseId };
+          else o.map.map[n] = { type: 'cat', catalogId: r.catalogId };
+          o.picking = null; render();
+        }, { allowCustom: false }));
+        row.appendChild(h('button', { class: 'linkbtn small', type: 'button', style: 'margin-top:6px', onclick: function () { o.map.map[n] = { type: 'new' }; o.picking = null; render(); } }, t('ai_keep')));
+      }
+      ml.appendChild(row);
+    });
+    prev.appendChild(ml);
+
+    // samples
+    prev.appendChild(h('p', { class: 'small', style: 'font-weight:650;margin-top:8px', text: t('ai_sample') }));
+    p.workouts.slice(0, 3).forEach(function (w) {
+      prev.appendChild(h('div', { class: 'item' }, h('div', { class: 'item-title', text: niceDate(w.date) }),
+        w.exercises.map(function (e) { return h('div', { class: 'exline' }, h('span', { class: 'n', text: e.name }), ' ' + formatSets(e.sets, kindOfSets(e.sets), { notes: true })); })));
+    });
+
+    var imp = h('button', { class: 'btn primary block', type: 'button', disabled: o.busy }, t('ai_import_btn', { n: p.workouts.length }));
+    imp.addEventListener('click', function () {
+      o.busy = true; render();
+      api('import', null, buildAiPayload(o)).then(function (r) {
+        toast(t('ai_done', { w: r.workoutsAdded, k: r.workoutsSkipped }));
+        S.overlay = null; S.history = null; S.stats = null; S.exp = null;
+        return refreshStart().then(function () { go('history'); });
+      }).catch(function (e) { o.busy = false; render(); fail(e); });
+    });
+    prev.appendChild(imp);
+    main.appendChild(prev);
+  }
+
   // ===================================================================== boot
   function init() {
     Array.prototype.forEach.call(document.querySelectorAll('[data-tab]'), function (b) {
@@ -1310,7 +1910,7 @@
         var tab = b.getAttribute('data-tab');
         if (tab === 'history') S.history = null;
         if (tab === 'stats') S.stats = null;
-        if (tab === 'export') { S.exp = null; S.settings.devices = null; }
+        if (tab === 'export') { S.exp = null; S.settings.account = null; S.settings.users = null; S.settings.deviceLink = null; S.settings.newInvite = null; S.settings.recovery = null; }
         go(tab);
       });
     });
@@ -1327,7 +1927,7 @@
 
     renderChrome();
     append($('#main'), h('p', { class: 'empty', text: t('loading') }));
-    refreshStart().then(function () { if (S.start) render(); syncQueue(false); });
+    boot();
   }
 
   init();

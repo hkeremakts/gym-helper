@@ -6,47 +6,71 @@ using System.IO;
 using System.Linq;
 using System.Web;
 
-/// <summary>JSON API behind api.ashx. Routes: api.ashx?r=name. See PLAN.md section 9.</summary>
-public static class Api
+/// <summary>JSON API behind api.ashx. Routes: api.ashx?r=name. See PLAN.md sections 9 and 15.
+/// Every data route works only on the logged-in user's rows (q.U) and checks ownership of every id it receives.</summary>
+public static partial class Api
 {
     public class Req
     {
         public HttpContext Ctx;
         public SqlConnection C;
-        public int DeviceId;
+        public User User;   // null when not logged in (public routes only)
+        public int U;       // user id shorthand
         public Dictionary<string, object> Body;
     }
 
     delegate object Route(Req q);
 
-    static readonly Dictionary<string, Route> Gets = new Dictionary<string, Route>(StringComparer.Ordinal)
+    // Access levels: 0 public, 1 logged in (username may still be missing), 2 user, 3 owner
+    class R
     {
-        { "start", Start },
-        { "exercises", Exercises },
-        { "template-start", TemplateStart },
-        { "exercise-last", ExerciseLast },
-        { "exercise-history", ExerciseHistory },
-        { "workouts", Workouts },
-        { "workout", Workout },
-        { "export", Export },
-        { "stats", Stats },
-        { "backup", Backup },
-        { "devices", Devices }
+        public Route Fn; public int Level;
+        public R(Route fn, int level) { Fn = fn; Level = level; }
+    }
+
+    static readonly Dictionary<string, R> Gets = new Dictionary<string, R>(StringComparer.Ordinal)
+    {
+        { "me", new R(Me, 0) },
+        { "invite-check", new R(InviteCheck, 0) },
+        { "start", new R(Start, 2) },
+        { "exercises", new R(Exercises, 2) },
+        { "template-start", new R(TemplateStart, 2) },
+        { "exercise-last", new R(ExerciseLast, 2) },
+        { "exercise-history", new R(ExerciseHistory, 2) },
+        { "workouts", new R(Workouts, 2) },
+        { "workout", new R(Workout, 2) },
+        { "export", new R(Export, 2) },
+        { "stats", new R(Stats, 2) },
+        { "backup", new R(Backup, 2) },
+        { "account", new R(Account, 2) },
+        { "users", new R(Users, 3) }
     };
 
-    static readonly Dictionary<string, Route> Posts = new Dictionary<string, Route>(StringComparer.Ordinal)
+    static readonly Dictionary<string, R> Posts = new Dictionary<string, R>(StringComparer.Ordinal)
     {
-        { "workout-save", WorkoutSave },
-        { "workout-delete", WorkoutDelete },
-        { "exercise-save", ExerciseSave },
-        { "template-save", TemplateSave },
-        { "exercise-link", ExerciseLink },
-        { "template-delete", TemplateDelete },
-        { "export-mark", ExportMark },
-        { "device-delete", DeviceDelete },
-        { "bodyweight-save", BodyWeightSave },
-        { "bodyweight-delete", BodyWeightDelete },
-        { "import", Import }
+        { "login", new R(Login, 0) },
+        { "register", new R(Register, 0) },
+        { "redeem", new R(Redeem, 0) },
+        { "onboard", new R(Onboard, 1) },
+        { "logout", new R(Logout, 1) },
+        { "logout-all", new R(LogoutAll, 2) },
+        { "pin-change", new R(PinChange, 2) },
+        { "device-link", new R(DeviceLink, 2) },
+        { "session-delete", new R(SessionDelete, 2) },
+        { "invite-create", new R(InviteCreate, 3) },
+        { "invite-revoke", new R(InviteRevoke, 3) },
+        { "user-recovery", new R(UserRecovery, 3) },
+        { "user-unlock", new R(UserUnlock, 3) },
+        { "workout-save", new R(WorkoutSave, 2) },
+        { "workout-delete", new R(WorkoutDelete, 2) },
+        { "exercise-save", new R(ExerciseSave, 2) },
+        { "template-save", new R(TemplateSave, 2) },
+        { "exercise-link", new R(ExerciseLink, 2) },
+        { "template-delete", new R(TemplateDelete, 2) },
+        { "export-mark", new R(ExportMark, 2) },
+        { "bodyweight-save", new R(BodyWeightSave, 2) },
+        { "bodyweight-delete", new R(BodyWeightDelete, 2) },
+        { "import", new R(Import, 2) }
     };
 
     public static void Handle(HttpContext ctx)
@@ -57,16 +81,12 @@ public static class Api
             bool post = method == "POST";
             if (!post && method != "GET") { Http.Error(ctx, 405, "Method not allowed."); return; }
 
-            int deviceId = Auth.RequireDevice(ctx, false);
-            if (deviceId == 0) return;
-
             string name = Http.Q(ctx, "r") ?? "";
-            Route fn;
-            if (!(post ? Posts : Gets).TryGetValue(name, out fn)) { Http.Error(ctx, 404, "Unknown route."); return; }
+            R route;
+            if (!(post ? Posts : Gets).TryGetValue(name, out route)) { Http.Error(ctx, 404, "Unknown route."); return; }
 
             Req q = new Req();
             q.Ctx = ctx;
-            q.DeviceId = deviceId;
             if (post)
             {
                 string ct = ctx.Request.ContentType ?? "";
@@ -81,7 +101,12 @@ public static class Api
             using (SqlConnection c = Db.Open())
             {
                 q.C = c;
-                object result = fn(q);
+                q.User = Auth.Current(ctx, c, name == "me");
+                if (route.Level >= 1 && q.User == null) { Http.Error(ctx, 401, "Not logged in."); return; }
+                if (route.Level >= 2 && q.User.Username == null) { Http.Error(ctx, 403, "Choose a username first."); return; }
+                if (route.Level >= 3 && !q.User.IsOwner) { Http.Error(ctx, 403, "Only the owner can do this."); return; }
+                q.U = q.User != null ? q.User.Id : 0;
+                object result = route.Fn(q);
                 Http.Json(ctx, result);
             }
         }
@@ -111,6 +136,17 @@ public static class Api
 
     static Dictionary<string, object> D() { return new Dictionary<string, object>(); }
 
+    static SqlParameter PU(Req q) { return Db.P("@u", q.U); }
+
+    /// <summary>Throws 404 unless every id is one of this user's exercises.</summary>
+    static void CheckOwnExercises(Req q, SqlTransaction t, IEnumerable<int> ids)
+    {
+        var list = ids.Distinct().ToList();
+        if (list.Count == 0) return;
+        int n = Convert.ToInt32(Db.Scalar(q.C, t, "SELECT COUNT(*) FROM exercises WHERE user_id = @u AND id IN (" + Db.IdList(list) + ")", PU(q)));
+        if (n != list.Count) throw new ApiException(404, "Exercise not found.");
+    }
+
     static int IdFromQuery(Req q)
     {
         int id = Http.QInt(q.Ctx, "id", 0, 0, int.MaxValue);
@@ -127,10 +163,10 @@ public static class Api
 
     // ===== Exercises and templates ===========================================================
 
-    static List<Dictionary<string, object>> ExerciseList(SqlConnection c)
+    static List<Dictionary<string, object>> ExerciseList(SqlConnection c, int u)
     {
-        var rows = Db.Rows(c, null, "SELECT id, name, kind, archived, catalog_id FROM exercises ORDER BY name");
-        var aliases = Db.Rows(c, null, "SELECT exercise_id, alias FROM exercise_aliases ORDER BY alias");
+        var rows = Db.Rows(c, null, "SELECT id, name, kind, archived, catalog_id FROM exercises WHERE user_id = @u ORDER BY name", Db.P("@u", u));
+        var aliases = Db.Rows(c, null, "SELECT exercise_id, alias FROM exercise_aliases WHERE user_id = @u ORDER BY alias", Db.P("@u", u));
         var list = new List<Dictionary<string, object>>();
         foreach (var r in rows)
         {
@@ -147,12 +183,13 @@ public static class Api
         return list;
     }
 
-    static List<Dictionary<string, object>> TemplateList(SqlConnection c)
+    static List<Dictionary<string, object>> TemplateList(SqlConnection c, int u)
     {
         var rows = Db.Rows(c, null, @"SELECT t.id, t.name, t.position,
-            (SELECT MAX(w.[date]) FROM workouts w WHERE w.template_id = t.id) AS last_date
-            FROM templates t WHERE t.archived = 0 ORDER BY t.position, t.name");
-        var links = Db.Rows(c, null, "SELECT template_id, exercise_id FROM template_exercises ORDER BY template_id, position");
+            (SELECT MAX(w.[date]) FROM workouts w WHERE w.template_id = t.id AND w.user_id = @u) AS last_date
+            FROM templates t WHERE t.archived = 0 AND t.user_id = @u ORDER BY t.position, t.name", Db.P("@u", u));
+        var links = Db.Rows(c, null, @"SELECT te.template_id, te.exercise_id FROM template_exercises te
+            JOIN templates t ON t.id = te.template_id WHERE t.user_id = @u ORDER BY te.template_id, te.position", Db.P("@u", u));
         var list = new List<Dictionary<string, object>>();
         foreach (var r in rows)
         {
@@ -167,16 +204,16 @@ public static class Api
         return list;
     }
 
-    static object Exercises(Req q) { var d = D(); d["exercises"] = ExerciseList(q.C); return d; }
+    static object Exercises(Req q) { var d = D(); d["exercises"] = ExerciseList(q.C, q.U); return d; }
 
     static object Start(Req q)
     {
         var d = D();
-        d["exercises"] = ExerciseList(q.C);
-        d["templates"] = TemplateList(q.C);
+        d["exercises"] = ExerciseList(q.C, q.U);
+        d["templates"] = TemplateList(q.C, q.U);
 
         var last = Db.Rows(q.C, null, @"SELECT TOP 1 w.[date], w.template_id, t.name AS template_name
-            FROM workouts w LEFT JOIN templates t ON t.id = w.template_id ORDER BY w.[date] DESC, w.id DESC");
+            FROM workouts w LEFT JOIN templates t ON t.id = w.template_id WHERE w.user_id = @u ORDER BY w.[date] DESC, w.id DESC", PU(q));
         if (last.Count > 0)
         {
             var lw = D();
@@ -188,9 +225,9 @@ public static class Api
         else d["lastWorkout"] = null;
 
         d["lastTemplateId"] = Db.Scalar(q.C, null,
-            "SELECT TOP 1 template_id FROM workouts WHERE template_id IS NOT NULL ORDER BY [date] DESC, id DESC");
-        d["lastBodyWeightKg"] = Db.Scalar(q.C, null, "SELECT TOP 1 weight_kg FROM body_weights ORDER BY [date] DESC");
-        d["workoutCount"] = Db.Scalar(q.C, null, "SELECT COUNT(*) FROM workouts");
+            "SELECT TOP 1 template_id FROM workouts WHERE template_id IS NOT NULL AND user_id = @u ORDER BY [date] DESC, id DESC", PU(q));
+        d["lastBodyWeightKg"] = Db.Scalar(q.C, null, "SELECT TOP 1 weight_kg FROM body_weights WHERE user_id = @u ORDER BY [date] DESC", PU(q));
+        d["workoutCount"] = Db.Scalar(q.C, null, "SELECT COUNT(*) FROM workouts WHERE user_id = @u", PU(q));
         return d;
     }
 
@@ -208,16 +245,16 @@ public static class Api
         // Creating from the catalog when that entry (or the same name) already exists returns the existing exercise.
         if ((id == null || id.Value <= 0) && Http.Raw(b, "aliases") == null)
         {
-            object existing = catalogId == null ? null : Db.Scalar(q.C, null, "SELECT id FROM exercises WHERE catalog_id = @c", Db.P("@c", catalogId));
-            if (existing == null) existing = Db.Scalar(q.C, null, "SELECT id FROM exercises WHERE name = @n", Db.P("@n", name));
-            if (existing == null) existing = Db.Scalar(q.C, null, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n", Db.P("@n", name));
+            object existing = catalogId == null ? null : Db.Scalar(q.C, null, "SELECT id FROM exercises WHERE catalog_id = @c AND user_id = @u", Db.P("@c", catalogId), PU(q));
+            if (existing == null) existing = Db.Scalar(q.C, null, "SELECT id FROM exercises WHERE name = @n AND user_id = @u", Db.P("@n", name), PU(q));
+            if (existing == null) existing = Db.Scalar(q.C, null, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n AND user_id = @u", Db.P("@n", name), PU(q));
             if (existing != null)
             {
                 int exId0 = Convert.ToInt32(existing);
                 if (catalogId != null)
-                    Db.Exec(q.C, null, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL
-                        AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c)", Db.P("@c", catalogId), Db.P("@id", exId0));
-                Db.Exec(q.C, null, "UPDATE exercises SET archived = 0 WHERE id = @id", Db.P("@id", exId0));
+                    Db.Exec(q.C, null, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND user_id = @u AND catalog_id IS NULL
+                        AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c AND user_id = @u)", Db.P("@c", catalogId), Db.P("@id", exId0), PU(q));
+                Db.Exec(q.C, null, "UPDATE exercises SET archived = 0 WHERE id = @id AND user_id = @u", Db.P("@id", exId0), PU(q));
                 var d0 = D(); d0["id"] = exId0; return d0;
             }
         }
@@ -238,19 +275,19 @@ public static class Api
             int exId;
             if (id != null && id.Value > 0)
             {
-                int n = Db.Exec(q.C, t, "UPDATE exercises SET name = @n, kind = @k, archived = @a, catalog_id = COALESCE(@c, catalog_id) WHERE id = @id",
-                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived), Db.P("@c", catalogId), Db.P("@id", id.Value));
+                int n = Db.Exec(q.C, t, "UPDATE exercises SET name = @n, kind = @k, archived = @a, catalog_id = COALESCE(@c, catalog_id) WHERE id = @id AND user_id = @u",
+                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived), Db.P("@c", catalogId), Db.P("@id", id.Value), PU(q));
                 if (n == 0) throw new ApiException(404, "Exercise not found.");
                 exId = id.Value;
                 Db.Exec(q.C, t, "DELETE FROM exercise_aliases WHERE exercise_id = @id", Db.P("@id", exId));
             }
             else
             {
-                exId = Db.Insert(q.C, t, "INSERT INTO exercises (name, kind, archived, catalog_id) VALUES (@n, @k, @a, @c)",
-                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived), Db.P("@c", catalogId));
+                exId = Db.Insert(q.C, t, "INSERT INTO exercises (name, kind, archived, catalog_id, user_id) VALUES (@n, @k, @a, @c, @u)",
+                    Db.P("@n", name), Db.P("@k", kind), Db.P("@a", archived), Db.P("@c", catalogId), PU(q));
             }
             foreach (string a in aliases)
-                Db.Exec(q.C, t, "INSERT INTO exercise_aliases (exercise_id, alias) VALUES (@e, @a)", Db.P("@e", exId), Db.P("@a", a));
+                Db.Exec(q.C, t, "INSERT INTO exercise_aliases (exercise_id, alias, user_id) VALUES (@e, @a, @u)", Db.P("@e", exId), Db.P("@a", a), PU(q));
             t.Commit();
             var d = D();
             d["id"] = exId;
@@ -268,8 +305,8 @@ public static class Api
             int? id = Http.Int(l, "id");
             string cat = Http.Str(l, "catalogId", 60);
             if (id == null || cat == null) continue;
-            linked += Db.Exec(q.C, null, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL
-                AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c)", Db.P("@c", cat), Db.P("@id", id.Value));
+            linked += Db.Exec(q.C, null, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND user_id = @u AND catalog_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c AND user_id = @u)", Db.P("@c", cat), Db.P("@id", id.Value), PU(q));
         }
         var d = D(); d["linked"] = linked; return d;
     }
@@ -290,10 +327,11 @@ public static class Api
 
         using (SqlTransaction t = q.C.BeginTransaction())
         {
+            CheckOwnExercises(q, t, exIds);
             int tid;
             if (id != null && id.Value > 0)
             {
-                int n = Db.Exec(q.C, t, "UPDATE templates SET name = @n, archived = 0 WHERE id = @id", Db.P("@n", name), Db.P("@id", id.Value));
+                int n = Db.Exec(q.C, t, "UPDATE templates SET name = @n, archived = 0 WHERE id = @id AND user_id = @u", Db.P("@n", name), Db.P("@id", id.Value), PU(q));
                 if (n == 0) throw new ApiException(404, "Template not found.");
                 tid = id.Value;
                 Db.Exec(q.C, t, "DELETE FROM template_exercises WHERE template_id = @id", Db.P("@id", tid));
@@ -301,7 +339,7 @@ public static class Api
             else
             {
                 // Re-using the name of an archived template brings that template back.
-                object old = Db.Scalar(q.C, t, "SELECT id FROM templates WHERE name = @n AND archived = 1", Db.P("@n", name));
+                object old = Db.Scalar(q.C, t, "SELECT id FROM templates WHERE name = @n AND archived = 1 AND user_id = @u", Db.P("@n", name), PU(q));
                 if (old != null)
                 {
                     tid = Convert.ToInt32(old);
@@ -310,8 +348,8 @@ public static class Api
                 }
                 else
                 {
-                    int pos = Convert.ToInt32(Db.Scalar(q.C, t, "SELECT ISNULL(MAX(position), 0) + 1 FROM templates"));
-                    tid = Db.Insert(q.C, t, "INSERT INTO templates (name, position, archived) VALUES (@n, @p, 0)", Db.P("@n", name), Db.P("@p", pos));
+                    int pos = Convert.ToInt32(Db.Scalar(q.C, t, "SELECT ISNULL(MAX(position), 0) + 1 FROM templates WHERE user_id = @u", PU(q)));
+                    tid = Db.Insert(q.C, t, "INSERT INTO templates (name, position, archived, user_id) VALUES (@n, @p, 0, @u)", Db.P("@n", name), Db.P("@p", pos), PU(q));
                 }
             }
             for (int i = 0; i < exIds.Count; i++)
@@ -326,7 +364,7 @@ public static class Api
 
     static object TemplateDelete(Req q)
     {
-        Db.Exec(q.C, null, "UPDATE templates SET archived = 1 WHERE id = @id", Db.P("@id", IdFromBody(q)));
+        Db.Exec(q.C, null, "UPDATE templates SET archived = 1 WHERE id = @id AND user_id = @u", Db.P("@id", IdFromBody(q)), PU(q));
         var d = D(); d["ok"] = true; return d;
     }
 
@@ -358,10 +396,12 @@ public static class Api
     }
 
     /// <summary>Loads workouts (newest first) with their exercises and sets.</summary>
-    static List<Dictionary<string, object>> LoadWorkouts(SqlConnection c, string where, string tail, params SqlParameter[] ps)
+    static List<Dictionary<string, object>> LoadWorkouts(SqlConnection c, int u, string where, string tail, params SqlParameter[] ps)
     {
-        var ws = Db.Rows(c, null, "SELECT w.*, t.name AS template_name FROM workouts w LEFT JOIN templates t ON t.id = w.template_id WHERE "
-            + where + " ORDER BY w.[date] DESC, w.id DESC " + (tail ?? ""), ps);
+        var all = new List<SqlParameter>(ps);
+        all.Add(Db.P("@u", u));
+        var ws = Db.Rows(c, null, "SELECT w.*, t.name AS template_name FROM workouts w LEFT JOIN templates t ON t.id = w.template_id WHERE w.user_id = @u AND ("
+            + where + ") ORDER BY w.[date] DESC, w.id DESC " + (tail ?? ""), all.ToArray());
         var result = new List<Dictionary<string, object>>();
         if (ws.Count == 0) return result;
 
@@ -412,13 +452,13 @@ public static class Api
     }
 
     /// <summary>The most recent time an exercise was done (any template), optionally skipping one workout.</summary>
-    static Dictionary<string, object> LastPerformance(SqlConnection c, int exerciseId, int excludeWorkoutId)
+    static Dictionary<string, object> LastPerformance(SqlConnection c, int u, int exerciseId, int excludeWorkoutId)
     {
         var rows = Db.Rows(c, null, @"SELECT TOP 1 we.id, we.comment, we.next_target, w.[date]
             FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id
-            WHERE we.exercise_id = @e AND w.id <> @x
+            WHERE we.exercise_id = @e AND w.id <> @x AND w.user_id = @u
             ORDER BY w.[date] DESC, w.id DESC, we.position DESC",
-            Db.P("@e", exerciseId), Db.P("@x", excludeWorkoutId));
+            Db.P("@e", exerciseId), Db.P("@x", excludeWorkoutId), Db.P("@u", u));
         if (rows.Count == 0) return null;
         int weId = Convert.ToInt32(rows[0]["id"]);
         var sets = SetsByWorkoutExercise(c, new[] { weId });
@@ -434,6 +474,8 @@ public static class Api
     {
         int id = IdFromQuery(q);
         int exclude = Http.QInt(q.Ctx, "exclude", 0, 0, int.MaxValue);
+        if (Db.Scalar(q.C, null, "SELECT 1 FROM templates WHERE id = @t AND user_id = @u", Db.P("@t", id), PU(q)) == null)
+            throw new ApiException(404, "Template not found.");
         var rows = Db.Rows(q.C, null, @"SELECT te.exercise_id, e.name, e.kind FROM template_exercises te
             JOIN exercises e ON e.id = te.exercise_id WHERE te.template_id = @t ORDER BY te.position", Db.P("@t", id));
         var list = new List<object>();
@@ -444,7 +486,7 @@ public static class Api
             e["exerciseId"] = exId;
             e["name"] = r["name"];
             e["kind"] = Convert.ToInt32(r["kind"]);
-            e["last"] = LastPerformance(q.C, exId, exclude);
+            e["last"] = LastPerformance(q.C, q.U, exId, exclude);
             list.Add(e);
         }
         var d = D();
@@ -456,7 +498,7 @@ public static class Api
     static object ExerciseLast(Req q)
     {
         var d = D();
-        d["last"] = LastPerformance(q.C, IdFromQuery(q), Http.QInt(q.Ctx, "exclude", 0, 0, int.MaxValue));
+        d["last"] = LastPerformance(q.C, q.U, IdFromQuery(q), Http.QInt(q.Ctx, "exclude", 0, 0, int.MaxValue));
         return d;
     }
 
@@ -467,9 +509,9 @@ public static class Api
         int limit = Http.QInt(q.Ctx, "limit", 20, 1, 100);
         var rows = Db.Rows(q.C, null, @"SELECT we.id, we.comment, we.next_target, w.[date], w.id AS workout_id, t.name AS template_name
             FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id LEFT JOIN templates t ON t.id = w.template_id
-            WHERE we.exercise_id = @e ORDER BY w.[date] DESC, w.id DESC
+            WHERE we.exercise_id = @e AND w.user_id = @u ORDER BY w.[date] DESC, w.id DESC
             OFFSET @o ROWS FETCH NEXT @l ROWS ONLY",
-            Db.P("@e", id), Db.P("@o", offset), Db.P("@l", limit + 1));
+            Db.P("@e", id), Db.P("@o", offset), Db.P("@l", limit + 1), PU(q));
         bool more = rows.Count > limit;
         if (more) rows.RemoveAt(rows.Count - 1);
         var sets = SetsByWorkoutExercise(q.C, rows.Select(r => Convert.ToInt32(r["id"])));
@@ -486,7 +528,8 @@ public static class Api
             e["sets"] = sets.ContainsKey(weId) ? sets[weId] : new List<object>();
             list.Add(e);
         }
-        var name = Db.Scalar(q.C, null, "SELECT name FROM exercises WHERE id = @id", Db.P("@id", id));
+        var name = Db.Scalar(q.C, null, "SELECT name FROM exercises WHERE id = @id AND user_id = @u", Db.P("@id", id), PU(q));
+        if (name == null) throw new ApiException(404, "Exercise not found.");
         var d = D();
         d["exerciseId"] = id;
         d["name"] = name;
@@ -499,7 +542,7 @@ public static class Api
     {
         int offset = Http.QInt(q.Ctx, "offset", 0, 0, 100000);
         int limit = Http.QInt(q.Ctx, "limit", 20, 1, 100);
-        var list = LoadWorkouts(q.C, "1 = 1", "OFFSET @o ROWS FETCH NEXT @l ROWS ONLY", Db.P("@o", offset), Db.P("@l", limit + 1));
+        var list = LoadWorkouts(q.C, q.U, "1 = 1", "OFFSET @o ROWS FETCH NEXT @l ROWS ONLY", Db.P("@o", offset), Db.P("@l", limit + 1));
         bool more = list.Count > limit;
         if (more) list.RemoveAt(list.Count - 1);
         var d = D();
@@ -510,7 +553,7 @@ public static class Api
 
     static object Workout(Req q)
     {
-        var list = LoadWorkouts(q.C, "w.id = @id", null, Db.P("@id", IdFromQuery(q)));
+        var list = LoadWorkouts(q.C, q.U, "w.id = @id", null, Db.P("@id", IdFromQuery(q)));
         if (list.Count == 0) throw new ApiException(404, "Workout not found.");
         var d = D();
         d["workout"] = list[0];
@@ -519,28 +562,24 @@ public static class Api
 
     // ===== Saving workouts ==================================================================
 
-    static int FindOrCreateExercise(SqlConnection c, SqlTransaction t, string name, int kind)
-    {
-        return FindOrCreateExercise(c, t, name, kind, null);
-    }
-
-    static int FindOrCreateExercise(SqlConnection c, SqlTransaction t, string name, int kind, string catalogId)
+    static int FindOrCreateExercise(SqlConnection c, SqlTransaction t, int u, string name, int kind, string catalogId)
     {
         if (catalogId != null)
         {
-            object byCat = Db.Scalar(c, t, "SELECT id FROM exercises WHERE catalog_id = @c", Db.P("@c", catalogId));
+            object byCat = Db.Scalar(c, t, "SELECT id FROM exercises WHERE catalog_id = @c AND user_id = @u", Db.P("@c", catalogId), Db.P("@u", u));
             if (byCat != null) return Convert.ToInt32(byCat);
         }
-        object id = Db.Scalar(c, t, "SELECT id FROM exercises WHERE name = @n", Db.P("@n", name));
-        if (id == null) id = Db.Scalar(c, t, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n", Db.P("@n", name));
+        object id = Db.Scalar(c, t, "SELECT id FROM exercises WHERE name = @n AND user_id = @u", Db.P("@n", name), Db.P("@u", u));
+        if (id == null) id = Db.Scalar(c, t, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n AND user_id = @u", Db.P("@n", name), Db.P("@u", u));
         if (id != null)
         {
             if (catalogId != null)
-                Db.Exec(c, t, "UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL", Db.P("@c", catalogId), Db.P("@id", id));
+                Db.Exec(c, t, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c AND user_id = @u)", Db.P("@c", catalogId), Db.P("@id", id), Db.P("@u", u));
             return Convert.ToInt32(id);
         }
-        return Db.Insert(c, t, "INSERT INTO exercises (name, kind, archived, catalog_id) VALUES (@n, @k, 0, @c)",
-            Db.P("@n", name), Db.P("@k", kind), Db.P("@c", catalogId));
+        return Db.Insert(c, t, "INSERT INTO exercises (name, kind, archived, catalog_id, user_id) VALUES (@n, @k, 0, @c, @u)",
+            Db.P("@n", name), Db.P("@k", kind), Db.P("@c", catalogId), Db.P("@u", u));
     }
 
     static void CheckRange(decimal? v, decimal min, decimal max, string what)
@@ -596,10 +635,16 @@ public static class Api
         DateTime now = DateTime.UtcNow;
         using (SqlTransaction t = q.C.BeginTransaction())
         {
+            if (templateId != null && Db.Scalar(q.C, t, "SELECT 1 FROM templates WHERE id = @t AND user_id = @u", Db.P("@t", templateId.Value), PU(q)) == null)
+                templateId = null;
+            var givenIds = new List<int>();
+            foreach (var e in exercises) { int? x = Http.Int(e, "exerciseId"); if (x != null && x.Value > 0) givenIds.Add(x.Value); }
+            CheckOwnExercises(q, t, givenIds);
+
             // An existing workout is found by id, or by the phone-made clientId (so a retried save never duplicates).
             object existing = null;
-            if (id != null && id.Value > 0) existing = Db.Scalar(q.C, t, "SELECT id FROM workouts WHERE id = @id", Db.P("@id", id.Value));
-            if (existing == null && clientId != null) existing = Db.Scalar(q.C, t, "SELECT id FROM workouts WHERE client_id = @c", Db.P("@c", clientId));
+            if (id != null && id.Value > 0) existing = Db.Scalar(q.C, t, "SELECT id FROM workouts WHERE id = @id AND user_id = @u", Db.P("@id", id.Value), PU(q));
+            if (existing == null && clientId != null) existing = Db.Scalar(q.C, t, "SELECT id FROM workouts WHERE client_id = @c AND user_id = @u", Db.P("@c", clientId), PU(q));
 
             int wid;
             if (existing != null)
@@ -613,13 +658,13 @@ public static class Api
             }
             else
             {
-                wid = Db.Insert(q.C, t, @"INSERT INTO workouts ([date], template_id, comment, body_weight_kg, started_at, ended_at, client_id, created_at, updated_at)
-                    VALUES (@d, @t, @cm, @bw, @s, @e, @c, @now, @now)",
+                wid = Db.Insert(q.C, t, @"INSERT INTO workouts ([date], template_id, comment, body_weight_kg, started_at, ended_at, client_id, created_at, updated_at, user_id)
+                    VALUES (@d, @t, @cm, @bw, @s, @e, @c, @now, @now, @u)",
                     Db.P("@d", date.Value), Db.P("@t", templateId), Db.P("@cm", comment), Db.P("@bw", bw),
-                    Db.P("@s", startedAt), Db.P("@e", endedAt ?? now), Db.P("@c", clientId), Db.P("@now", now));
+                    Db.P("@s", startedAt), Db.P("@e", endedAt ?? now), Db.P("@c", clientId), Db.P("@now", now), PU(q));
             }
 
-            if (bw != null) UpsertBodyWeight(q.C, t, date.Value, bw.Value);
+            if (bw != null) UpsertBodyWeight(q.C, t, q.U, date.Value, bw.Value);
 
             for (int i = 0; i < exercises.Count; i++)
             {
@@ -627,7 +672,7 @@ public static class Api
                 int? exId = Http.Int(e, "exerciseId");
                 int exerciseId = (exId != null && exId.Value > 0)
                     ? exId.Value
-                    : FindOrCreateExercise(q.C, t, Http.Str(e, "name", 100), Http.Int(e, "kind") ?? 0, Http.Str(e, "catalogId", 60));
+                    : FindOrCreateExercise(q.C, t, q.U, Http.Str(e, "name", 100), Http.Int(e, "kind") ?? 0, Http.Str(e, "catalogId", 60));
                 int weId = Db.Insert(q.C, t, @"INSERT INTO workout_exercises (workout_id, exercise_id, position, comment, next_target)
                     VALUES (@w, @e, @p, @c, @n)",
                     Db.P("@w", wid), Db.P("@e", exerciseId), Db.P("@p", i), Db.P("@c", Http.Str(e, "comment", 4000)), Db.P("@n", Http.Str(e, "nextTarget", 200)));
@@ -653,35 +698,35 @@ public static class Api
 
     static object WorkoutDelete(Req q)
     {
-        Db.Exec(q.C, null, "DELETE FROM workouts WHERE id = @id", Db.P("@id", IdFromBody(q)));
+        Db.Exec(q.C, null, "DELETE FROM workouts WHERE id = @id AND user_id = @u", Db.P("@id", IdFromBody(q)), PU(q));
         var d = D(); d["ok"] = true; return d;
     }
 
     // ===== Export, stats, backup ============================================================
 
-    static string GetState(SqlConnection c, string key)
+    static string GetState(SqlConnection c, int u, string key)
     {
-        object v = Db.Scalar(c, null, "SELECT [value] FROM app_state WHERE [key] = @k", Db.P("@k", key));
+        object v = Db.Scalar(c, null, "SELECT [value] FROM user_state WHERE user_id = @u AND [key] = @k", Db.P("@u", u), Db.P("@k", key));
         return v == null ? null : (string)v;
     }
 
     static object Export(Req q)
     {
-        string lastExport = GetState(q.C, "last_export_at");
+        string lastExport = GetState(q.C, q.U, "last_export_at");
         List<Dictionary<string, object>> list;
         if (Http.Q(q.Ctx, "since") == "last")
         {
             DateTime? since = Http.ParseUtc(lastExport, "last_export_at");
             list = since == null
-                ? LoadWorkouts(q.C, "1 = 1", null)
-                : LoadWorkouts(q.C, "w.updated_at > @s", null, Db.P("@s", since.Value));
+                ? LoadWorkouts(q.C, q.U, "1 = 1", null)
+                : LoadWorkouts(q.C, q.U, "w.updated_at > @s", null, Db.P("@s", since.Value));
         }
         else
         {
             DateTime? from = Http.ParseDate(Http.Q(q.Ctx, "from"), "from");
             DateTime? to = Http.ParseDate(Http.Q(q.Ctx, "to"), "to");
             if (from == null || to == null) throw new ApiException("Give both 'from' and 'to'.");
-            list = LoadWorkouts(q.C, "w.[date] >= @f AND w.[date] <= @t", null, Db.P("@f", from.Value), Db.P("@t", to.Value));
+            list = LoadWorkouts(q.C, q.U, "w.[date] >= @f AND w.[date] <= @t", null, Db.P("@f", from.Value), Db.P("@t", to.Value));
         }
         var d = D();
         d["workouts"] = list;
@@ -692,9 +737,9 @@ public static class Api
     static object ExportMark(Req q)
     {
         string now = Http.UtcStr(DateTime.UtcNow);
-        Db.Exec(q.C, null, @"IF EXISTS (SELECT 1 FROM app_state WHERE [key] = 'last_export_at')
-                UPDATE app_state SET [value] = @v WHERE [key] = 'last_export_at'
-            ELSE INSERT INTO app_state ([key], [value]) VALUES ('last_export_at', @v)", Db.P("@v", now));
+        Db.Exec(q.C, null, @"IF EXISTS (SELECT 1 FROM user_state WHERE user_id = @u AND [key] = 'last_export_at')
+                UPDATE user_state SET [value] = @v WHERE user_id = @u AND [key] = 'last_export_at'
+            ELSE INSERT INTO user_state (user_id, [key], [value]) VALUES (@u, 'last_export_at', @v)", Db.P("@v", now), PU(q));
         var d = D(); d["lastExportAt"] = now; return d;
     }
 
@@ -703,7 +748,7 @@ public static class Api
         DateTime today = Http.ParseDate(Http.Q(q.Ctx, "today"), "today") ?? DateTime.UtcNow.Date;
         DateTime weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
 
-        var ws = Db.Rows(q.C, null, "SELECT id, [date], started_at, ended_at, body_weight_kg FROM workouts ORDER BY [date], id");
+        var ws = Db.Rows(q.C, null, "SELECT id, [date], started_at, ended_at, body_weight_kg FROM workouts WHERE user_id = @u ORDER BY [date], id", PU(q));
         int week = 0, month = 0, last28 = 0;
         var durations = new List<double>();
         foreach (var w in ws)
@@ -726,7 +771,7 @@ public static class Api
         totals["perWeekLast4"] = Math.Round(last28 / 4.0, 1);
         totals["avgDurationMin"] = durations.Count == 0 ? (object)null : (int)Math.Round(durations.Average());
 
-        var bwRows = Db.Rows(q.C, null, "SELECT id, [date], weight_kg FROM body_weights ORDER BY [date]");
+        var bwRows = Db.Rows(q.C, null, "SELECT id, [date], weight_kg FROM body_weights WHERE user_id = @u ORDER BY [date]", PU(q));
         var body = D();
         var history = new List<object>();
         if (bwRows.Count > 0)
@@ -752,7 +797,8 @@ public static class Api
         var sets = Db.Rows(q.C, null, @"SELECT e.id AS exercise_id, e.name, e.kind, w.id AS workout_id, w.[date], s.weight_kg, s.reps, s.duration_sec
             FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id
             JOIN exercises e ON e.id = we.exercise_id JOIN workouts w ON w.id = we.workout_id
-            ORDER BY w.[date], w.id, we.position, s.position");
+            WHERE w.user_id = @u
+            ORDER BY w.[date], w.id, we.position, s.position", PU(q));
         var perExercise = new List<object>();
         foreach (var g in sets.GroupBy(s => Convert.ToInt32(s["exercise_id"])))
         {
@@ -806,9 +852,24 @@ public static class Api
         var d = D();
         d["format"] = "gym-helper-backup-1";
         d["exportedAt"] = Http.UtcStr(DateTime.UtcNow);
-        foreach (string table in new[] { "exercises", "exercise_aliases", "templates", "template_exercises", "workouts", "workout_exercises", "sets", "body_weights", "app_state" })
+        d["username"] = q.User.Username;
+        // Only this user's rows; the queries are fixed text, never built from input.
+        var queries = new Dictionary<string, string>
         {
-            var rows = Db.Rows(q.C, null, "SELECT * FROM " + table); // table names are fixed above, never user input
+            { "exercises", "SELECT * FROM exercises WHERE user_id = @u" },
+            { "exercise_aliases", "SELECT * FROM exercise_aliases WHERE user_id = @u" },
+            { "templates", "SELECT * FROM templates WHERE user_id = @u" },
+            { "template_exercises", "SELECT te.* FROM template_exercises te JOIN templates t ON t.id = te.template_id WHERE t.user_id = @u" },
+            { "workouts", "SELECT * FROM workouts WHERE user_id = @u" },
+            { "workout_exercises", "SELECT we.* FROM workout_exercises we JOIN workouts w ON w.id = we.workout_id WHERE w.user_id = @u" },
+            { "sets", "SELECT s.* FROM sets s JOIN workout_exercises we ON we.id = s.workout_exercise_id JOIN workouts w ON w.id = we.workout_id WHERE w.user_id = @u" },
+            { "body_weights", "SELECT * FROM body_weights WHERE user_id = @u" },
+            { "user_state", "SELECT * FROM user_state WHERE user_id = @u" }
+        };
+        foreach (var kv in queries)
+        {
+            string table = kv.Key;
+            var rows = Db.Rows(q.C, null, kv.Value, PU(q));
             foreach (var r in rows)
                 foreach (var k in r.Keys.ToList())
                     if (r[k] is DateTime) r[k] = k == "date" ? Http.DateStr(r[k]) : Http.UtcStr(r[k]);
@@ -819,42 +880,14 @@ public static class Api
         return d;
     }
 
-    // ===== Devices ==========================================================================
-
-    static object Devices(Req q)
-    {
-        var list = new List<object>();
-        foreach (var r in Db.Rows(q.C, null, "SELECT id, label, created_at, last_seen_at FROM devices ORDER BY id"))
-        {
-            var e = D();
-            e["id"] = Convert.ToInt32(r["id"]);
-            e["label"] = r["label"];
-            e["createdAt"] = Http.UtcStr(r["created_at"]);
-            e["lastSeenAt"] = Http.UtcStr(r["last_seen_at"]);
-            e["current"] = Convert.ToInt32(r["id"]) == q.DeviceId;
-            list.Add(e);
-        }
-        var d = D();
-        d["devices"] = list;
-        d["maxDevices"] = Settings.MaxDevices;
-        d["enrollOpen"] = Settings.EnrollOpen;
-        return d;
-    }
-
-    static object DeviceDelete(Req q)
-    {
-        Db.Exec(q.C, null, "DELETE FROM devices WHERE id = @id", Db.P("@id", IdFromBody(q)));
-        var d = D(); d["ok"] = true; return d;
-    }
-
     // ===== Body weight history ==============================================================
 
-    static void UpsertBodyWeight(SqlConnection c, SqlTransaction t, DateTime date, decimal kg)
+    static void UpsertBodyWeight(SqlConnection c, SqlTransaction t, int u, DateTime date, decimal kg)
     {
-        Db.Exec(c, t, @"IF EXISTS (SELECT 1 FROM body_weights WHERE [date] = @d)
-                UPDATE body_weights SET weight_kg = @w, updated_at = @now WHERE [date] = @d
-            ELSE INSERT INTO body_weights ([date], weight_kg, updated_at) VALUES (@d, @w, @now)",
-            Db.P("@d", date), Db.P("@w", kg), Db.P("@now", DateTime.UtcNow));
+        Db.Exec(c, t, @"IF EXISTS (SELECT 1 FROM body_weights WHERE [date] = @d AND user_id = @u)
+                UPDATE body_weights SET weight_kg = @w, updated_at = @now WHERE [date] = @d AND user_id = @u
+            ELSE INSERT INTO body_weights ([date], weight_kg, updated_at, user_id) VALUES (@d, @w, @now, @u)",
+            Db.P("@d", date), Db.P("@w", kg), Db.P("@now", DateTime.UtcNow), Db.P("@u", u));
     }
 
     static object BodyWeightSave(Req q)
@@ -864,19 +897,19 @@ public static class Api
         decimal? kg = Http.Dec(q.Body, "weightKg");
         if (kg == null) throw new ApiException("A weight is needed.");
         CheckRange(kg, 20, 300, "Body weight");
-        UpsertBodyWeight(q.C, null, date.Value, kg.Value);
+        UpsertBodyWeight(q.C, null, q.U, date.Value, kg.Value);
         var d = D(); d["ok"] = true; return d;
     }
 
     static object BodyWeightDelete(Req q)
     {
-        Db.Exec(q.C, null, "DELETE FROM body_weights WHERE id = @id", Db.P("@id", IdFromBody(q)));
+        Db.Exec(q.C, null, "DELETE FROM body_weights WHERE id = @id AND user_id = @u", Db.P("@id", IdFromBody(q)), PU(q));
         var d = D(); d["ok"] = true; return d;
     }
 
     // ===== Import ===========================================================================
     // Format "gym-helper-import-1":
-    // { format, exercises: [{ name, kind, aliases: [] }], templates: [{ name, exercises: [names] }],
+    // { format, exercises: [{ name, kind, catalogId, aliases: [] }], templates: [{ name, exercises: [names] }],
     //   bodyWeights: [{ date, weightKg }],
     //   workouts: [{ clientId, date, template, comment, bodyWeightKg,
     //                exercises: [{ name, kind, comment, nextTarget, sets: [{ weightKg, reps, durationSec, restSec, formBroke, note }] }] }] }
@@ -897,43 +930,52 @@ public static class Api
                 if (name == null) continue;
                 int kind = Http.Int(e, "kind") ?? 0;
                 if (kind < 0 || kind > 2) kind = 0;
-                object found = Db.Scalar(q.C, t, "SELECT id FROM exercises WHERE name = @n", Db.P("@n", name));
-                if (found == null) found = Db.Scalar(q.C, t, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n", Db.P("@n", name));
+                string cat = Http.Str(e, "catalogId", 60);
+                object found = cat == null ? null : Db.Scalar(q.C, t, "SELECT id FROM exercises WHERE catalog_id = @c AND user_id = @u", Db.P("@c", cat), PU(q));
+                if (found == null) found = Db.Scalar(q.C, t, "SELECT id FROM exercises WHERE name = @n AND user_id = @u", Db.P("@n", name), PU(q));
+                if (found == null) found = Db.Scalar(q.C, t, "SELECT exercise_id FROM exercise_aliases WHERE alias = @n AND user_id = @u", Db.P("@n", name), PU(q));
                 int id;
                 if (found == null)
                 {
-                    id = Db.Insert(q.C, t, "INSERT INTO exercises (name, kind, archived) VALUES (@n, @k, 0)", Db.P("@n", name), Db.P("@k", kind));
+                    id = Db.Insert(q.C, t, "INSERT INTO exercises (name, kind, archived, catalog_id, user_id) VALUES (@n, @k, 0, @c, @u)",
+                        Db.P("@n", name), Db.P("@k", kind), Db.P("@c", cat), PU(q));
                     exAdded++;
                 }
-                else id = Convert.ToInt32(found);
+                else
+                {
+                    id = Convert.ToInt32(found);
+                    if (cat != null)
+                        Db.Exec(q.C, t, @"UPDATE exercises SET catalog_id = @c WHERE id = @id AND catalog_id IS NULL
+                            AND NOT EXISTS (SELECT 1 FROM exercises WHERE catalog_id = @c AND user_id = @u)", Db.P("@c", cat), Db.P("@id", id), PU(q));
+                }
                 foreach (object a in Http.List(e, "aliases"))
                 {
                     string alias = a == null ? null : Convert.ToString(a, CultureInfo.InvariantCulture).Trim();
                     if (string.IsNullOrEmpty(alias) || alias.Length > 100) continue;
-                    bool taken = Db.Scalar(q.C, t, "SELECT 1 FROM exercises WHERE name = @a", Db.P("@a", alias)) != null
-                              || Db.Scalar(q.C, t, "SELECT 1 FROM exercise_aliases WHERE alias = @a", Db.P("@a", alias)) != null;
+                    bool taken = Db.Scalar(q.C, t, "SELECT 1 FROM exercises WHERE name = @a AND user_id = @u", Db.P("@a", alias), PU(q)) != null
+                              || Db.Scalar(q.C, t, "SELECT 1 FROM exercise_aliases WHERE alias = @a AND user_id = @u", Db.P("@a", alias), PU(q)) != null;
                     if (taken) continue;
-                    Db.Exec(q.C, t, "INSERT INTO exercise_aliases (exercise_id, alias) VALUES (@e, @a)", Db.P("@e", id), Db.P("@a", alias));
+                    Db.Exec(q.C, t, "INSERT INTO exercise_aliases (exercise_id, alias, user_id) VALUES (@e, @a, @u)", Db.P("@e", id), Db.P("@a", alias), PU(q));
                     aliasAdded++;
                 }
             }
 
             var tplIds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-            foreach (var r in Db.Rows(q.C, t, "SELECT id, name FROM templates")) tplIds[(string)r["name"]] = Convert.ToInt32(r["id"]);
+            foreach (var r in Db.Rows(q.C, t, "SELECT id, name FROM templates WHERE user_id = @u", PU(q))) tplIds[(string)r["name"]] = Convert.ToInt32(r["id"]);
             foreach (object o in Http.List(b, "templates"))
             {
                 var tp = Http.Obj(o, "template");
                 string name = Http.Str(tp, "name", 50);
                 if (name == null || tplIds.ContainsKey(name)) continue;
-                int pos = Convert.ToInt32(Db.Scalar(q.C, t, "SELECT ISNULL(MAX(position), 0) + 1 FROM templates"));
-                int tid = Db.Insert(q.C, t, "INSERT INTO templates (name, position, archived) VALUES (@n, @p, 0)", Db.P("@n", name), Db.P("@p", pos));
+                int pos = Convert.ToInt32(Db.Scalar(q.C, t, "SELECT ISNULL(MAX(position), 0) + 1 FROM templates WHERE user_id = @u", PU(q)));
+                int tid = Db.Insert(q.C, t, "INSERT INTO templates (name, position, archived, user_id) VALUES (@n, @p, 0, @u)", Db.P("@n", name), Db.P("@p", pos), PU(q));
                 tplIds[name] = tid;
                 tplAdded++;
                 var names = Http.List(tp, "exercises");
                 for (int i = 0; i < names.Count; i++)
                 {
                     string en = Convert.ToString(names[i], CultureInfo.InvariantCulture);
-                    int exId = FindOrCreateExercise(q.C, t, en, 0);
+                    int exId = FindOrCreateExercise(q.C, t, q.U, en, 0, null);
                     Db.Exec(q.C, t, "INSERT INTO template_exercises (template_id, exercise_id, position) VALUES (@t, @e, @p)",
                         Db.P("@t", tid), Db.P("@e", exId), Db.P("@p", i));
                 }
@@ -946,7 +988,7 @@ public static class Api
                 decimal? kg = Http.Dec(bwi, "weightKg");
                 if (d == null || kg == null) continue;
                 CheckRange(kg, 20, 300, "Body weight");
-                UpsertBodyWeight(q.C, t, d.Value, kg.Value);
+                UpsertBodyWeight(q.C, t, q.U, d.Value, kg.Value);
                 bwAdded++;
             }
 
@@ -955,17 +997,17 @@ public static class Api
             {
                 var w = Http.Obj(o, "workout");
                 string clientId = Http.Str(w, "clientId", 36);
-                if (clientId != null && Db.Scalar(q.C, t, "SELECT 1 FROM workouts WHERE client_id = @c", Db.P("@c", clientId)) != null) { wSkipped++; continue; }
+                if (clientId != null && Db.Scalar(q.C, t, "SELECT 1 FROM workouts WHERE client_id = @c AND user_id = @u", Db.P("@c", clientId), PU(q)) != null) { wSkipped++; continue; }
                 DateTime? date = Http.ParseDate(Http.Str(w, "date", 10), "date");
                 if (date == null) throw new ApiException("A workout in the file has no date.");
                 string tplName = Http.Str(w, "template", 50);
                 object tplId = (tplName != null && tplIds.ContainsKey(tplName)) ? (object)tplIds[tplName] : null;
                 decimal? bw = Http.Dec(w, "bodyWeightKg");
-                int wid = Db.Insert(q.C, t, @"INSERT INTO workouts ([date], template_id, comment, body_weight_kg, client_id, created_at, updated_at)
-                    VALUES (@d, @t, @c, @bw, @cid, @now, @now)",
+                int wid = Db.Insert(q.C, t, @"INSERT INTO workouts ([date], template_id, comment, body_weight_kg, client_id, created_at, updated_at, user_id)
+                    VALUES (@d, @t, @c, @bw, @cid, @now, @now, @u)",
                     Db.P("@d", date.Value), Db.P("@t", tplId), Db.P("@c", Http.Str(w, "comment", 4000)), Db.P("@bw", bw),
-                    Db.P("@cid", clientId), Db.P("@now", now));
-                if (bw != null) UpsertBodyWeight(q.C, t, date.Value, bw.Value);
+                    Db.P("@cid", clientId), Db.P("@now", now), PU(q));
+                if (bw != null) UpsertBodyWeight(q.C, t, q.U, date.Value, bw.Value);
                 wAdded++;
 
                 var exs = Http.List(w, "exercises");
@@ -974,7 +1016,7 @@ public static class Api
                     var e = Http.Obj(exs[i], "exercise");
                     string name = Http.Str(e, "name", 100);
                     if (name == null) throw new ApiException("An exercise in the file has no name.");
-                    int exId = FindOrCreateExercise(q.C, t, name, Http.Int(e, "kind") ?? 0);
+                    int exId = FindOrCreateExercise(q.C, t, q.U, name, Http.Int(e, "kind") ?? 0, Http.Str(e, "catalogId", 60));
                     int weId = Db.Insert(q.C, t, @"INSERT INTO workout_exercises (workout_id, exercise_id, position, comment, next_target)
                         VALUES (@w, @e, @p, @c, @n)",
                         Db.P("@w", wid), Db.P("@e", exId), Db.P("@p", i), Db.P("@c", Http.Str(e, "comment", 4000)), Db.P("@n", Http.Str(e, "nextTarget", 200)));

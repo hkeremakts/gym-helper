@@ -131,9 +131,8 @@ public static class Db
             created_at DATETIME2 NOT NULL,
             updated_at DATETIME2 NOT NULL)",
 
-        // A plain UNIQUE column would allow only one NULL; imported workouts have none.
-        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_workouts_client_id')
-            CREATE UNIQUE INDEX ux_workouts_client_id ON dbo.workouts(client_id) WHERE client_id IS NOT NULL",
+        // (The former global unique indexes on workouts.client_id and exercises.catalog_id were replaced by
+        //  per-user ones in the accounts migration below; they must not be re-created here.)
 
         @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_workouts_date')
             CREATE INDEX ix_workouts_date ON dbo.workouts([date])",
@@ -166,8 +165,6 @@ public static class Db
 
         // Link to the built-in catalog (assets/exercises.js); one user exercise per catalog entry.
         @"IF COL_LENGTH('dbo.exercises', 'catalog_id') IS NULL ALTER TABLE dbo.exercises ADD catalog_id NVARCHAR(60) NULL",
-        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_exercises_catalog_id')
-            CREATE UNIQUE INDEX ux_exercises_catalog_id ON dbo.exercises(catalog_id) WHERE catalog_id IS NOT NULL",
 
         // Body weight history: one value per day, kept separately from workouts.
         @"IF OBJECT_ID('dbo.body_weights') IS NULL CREATE TABLE dbo.body_weights (
@@ -185,6 +182,107 @@ public static class Db
                 AND NOT EXISTS (SELECT 1 FROM dbo.body_weights b WHERE b.[date] = w.[date])
               GROUP BY w.[date];
             INSERT INTO dbo.app_state ([key], [value]) VALUES ('bw_backfilled', '1');
-          END"
+          END",
+
+        // ===== Accounts (PLAN section 15). Each statement is its own batch, so a column added in one
+        // step can be used by the next. Every step is guarded and safe to run again.
+        @"IF OBJECT_ID('dbo.users') IS NULL CREATE TABLE dbo.users (
+            id INT IDENTITY PRIMARY KEY,
+            username NVARCHAR(24) NULL,
+            pin_hash NVARCHAR(200) NULL,
+            is_owner BIT NOT NULL DEFAULT 0,
+            failed_count INT NOT NULL DEFAULT 0,
+            locked_until DATETIME2 NULL,
+            created_at DATETIME2 NOT NULL)",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_users_username')
+            CREATE UNIQUE INDEX ux_users_username ON dbo.users(username) WHERE username IS NOT NULL",
+
+        @"IF OBJECT_ID('dbo.sessions') IS NULL CREATE TABLE dbo.sessions (
+            id INT IDENTITY PRIMARY KEY,
+            user_id INT NOT NULL REFERENCES dbo.users(id) ON DELETE CASCADE,
+            token_hash CHAR(64) NOT NULL UNIQUE,
+            label NVARCHAR(80) NULL,
+            created_at DATETIME2 NOT NULL,
+            last_seen_at DATETIME2 NULL)",
+
+        // kind 0 = invite for a new account, 1 = link that logs a new device into an existing account
+        @"IF OBJECT_ID('dbo.invites') IS NULL CREATE TABLE dbo.invites (
+            id INT IDENTITY PRIMARY KEY,
+            token_hash CHAR(64) NOT NULL UNIQUE,
+            kind TINYINT NOT NULL,
+            user_id INT NULL REFERENCES dbo.users(id),
+            created_by INT NULL,
+            created_at DATETIME2 NOT NULL,
+            expires_at DATETIME2 NOT NULL,
+            used_at DATETIME2 NULL,
+            used_by INT NULL)",
+
+        @"IF OBJECT_ID('dbo.user_state') IS NULL CREATE TABLE dbo.user_state (
+            user_id INT NOT NULL REFERENCES dbo.users(id) ON DELETE CASCADE,
+            [key] NVARCHAR(50) NOT NULL,
+            [value] NVARCHAR(200) NOT NULL,
+            PRIMARY KEY (user_id, [key]))",
+
+        @"IF COL_LENGTH('dbo.exercises', 'user_id') IS NULL ALTER TABLE dbo.exercises ADD user_id INT NULL",
+        @"IF COL_LENGTH('dbo.exercise_aliases', 'user_id') IS NULL ALTER TABLE dbo.exercise_aliases ADD user_id INT NULL",
+        @"IF COL_LENGTH('dbo.templates', 'user_id') IS NULL ALTER TABLE dbo.templates ADD user_id INT NULL",
+        @"IF COL_LENGTH('dbo.workouts', 'user_id') IS NULL ALTER TABLE dbo.workouts ADD user_id INT NULL",
+        @"IF COL_LENGTH('dbo.body_weights', 'user_id') IS NULL ALTER TABLE dbo.body_weights ADD user_id INT NULL",
+
+        // Existing data (from before accounts) belongs to an owner account; it chooses its username + PIN on the next visit.
+        @"IF NOT EXISTS (SELECT 1 FROM dbo.users)
+            AND (EXISTS (SELECT 1 FROM dbo.devices) OR EXISTS (SELECT 1 FROM dbo.exercises) OR EXISTS (SELECT 1 FROM dbo.workouts))
+            INSERT INTO dbo.users (username, pin_hash, is_owner, created_at) VALUES (NULL, NULL, 1, SYSUTCDATETIME())",
+        @"DECLARE @o INT = (SELECT TOP 1 id FROM dbo.users WHERE is_owner = 1 ORDER BY id);
+          IF @o IS NOT NULL
+          BEGIN
+            UPDATE dbo.exercises SET user_id = @o WHERE user_id IS NULL;
+            UPDATE dbo.templates SET user_id = @o WHERE user_id IS NULL;
+            UPDATE dbo.workouts SET user_id = @o WHERE user_id IS NULL;
+            UPDATE dbo.body_weights SET user_id = @o WHERE user_id IS NULL;
+          END",
+        @"UPDATE a SET a.user_id = e.user_id FROM dbo.exercise_aliases a JOIN dbo.exercises e ON e.id = a.exercise_id WHERE a.user_id IS NULL",
+
+        // Enrolled devices keep working: their cookies become sessions of the owner.
+        @"IF NOT EXISTS (SELECT 1 FROM dbo.app_state WHERE [key] = 'devices_migrated')
+          BEGIN
+            DECLARE @o INT = (SELECT TOP 1 id FROM dbo.users WHERE is_owner = 1 ORDER BY id);
+            IF @o IS NOT NULL
+              INSERT INTO dbo.sessions (user_id, token_hash, label, created_at, last_seen_at)
+                SELECT @o, d.token_hash, d.label, d.created_at, d.last_seen_at FROM dbo.devices d
+                WHERE NOT EXISTS (SELECT 1 FROM dbo.sessions s WHERE s.token_hash = d.token_hash);
+            IF @o IS NOT NULL
+              INSERT INTO dbo.user_state (user_id, [key], [value])
+                SELECT @o, [key], [value] FROM dbo.app_state WHERE [key] = 'last_export_at';
+            INSERT INTO dbo.app_state ([key], [value]) VALUES ('devices_migrated', '1');
+          END",
+
+        // Uniqueness becomes per user: drop the old global UNIQUE constraints (their names were generated).
+        @"IF NOT EXISTS (SELECT 1 FROM dbo.app_state WHERE [key] = 'accounts_unique_v1')
+          BEGIN
+            DECLARE @sql NVARCHAR(MAX) = N'';
+            SELECT @sql = @sql + N'ALTER TABLE dbo.' + QUOTENAME(OBJECT_NAME(kc.parent_object_id)) + N' DROP CONSTRAINT ' + QUOTENAME(kc.name) + N';'
+              FROM sys.key_constraints kc
+              WHERE kc.type = 'UQ' AND kc.parent_object_id IN
+                (OBJECT_ID('dbo.exercises'), OBJECT_ID('dbo.exercise_aliases'), OBJECT_ID('dbo.templates'), OBJECT_ID('dbo.body_weights'));
+            IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_workouts_client_id') SET @sql = @sql + N'DROP INDEX ux_workouts_client_id ON dbo.workouts;';
+            IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_exercises_catalog_id') SET @sql = @sql + N'DROP INDEX ux_exercises_catalog_id ON dbo.exercises;';
+            EXEC sp_executesql @sql;
+            INSERT INTO dbo.app_state ([key], [value]) VALUES ('accounts_unique_v1', '1');
+          END",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_ex_user_name')
+            CREATE UNIQUE INDEX ux_ex_user_name ON dbo.exercises(user_id, name) WHERE user_id IS NOT NULL",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_ex_user_catalog')
+            CREATE UNIQUE INDEX ux_ex_user_catalog ON dbo.exercises(user_id, catalog_id) WHERE user_id IS NOT NULL AND catalog_id IS NOT NULL",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_alias_user')
+            CREATE UNIQUE INDEX ux_alias_user ON dbo.exercise_aliases(user_id, alias) WHERE user_id IS NOT NULL",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_tpl_user_name')
+            CREATE UNIQUE INDEX ux_tpl_user_name ON dbo.templates(user_id, name) WHERE user_id IS NOT NULL",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_bw_user_date')
+            CREATE UNIQUE INDEX ux_bw_user_date ON dbo.body_weights(user_id, [date]) WHERE user_id IS NOT NULL",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_workouts_user_client')
+            CREATE UNIQUE INDEX ux_workouts_user_client ON dbo.workouts(user_id, client_id) WHERE user_id IS NOT NULL AND client_id IS NOT NULL",
+        @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_workouts_user_date')
+            CREATE INDEX ix_workouts_user_date ON dbo.workouts(user_id, [date])"
     };
 }

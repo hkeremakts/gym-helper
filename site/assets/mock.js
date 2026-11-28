@@ -1,10 +1,14 @@
 /* In-memory stand-in for api.ashx, loaded only when the app runs on localhost.
    Mirrors the server's routes closely enough to build and test the frontend without .NET.
-   All data is made up. Kept in localStorage under gym.mockdb; add ?reset to the URL to start over. */
+   All data is made up. Kept in localStorage under gym.mockworld; the "cookie" is gym.mocksession.
+   URL switches: ?reset (demo user "demo", PIN 1234, logged in), ?reset=loggedout (same, but logged out),
+   ?reset=migrated (owner without username yet, like the first visit after the accounts update). */
 (function () {
   'use strict';
-  var KEY = 'gym.mockdb';
-  if (/[?&]reset\b/.test(location.search)) { try { localStorage.removeItem(KEY); localStorage.removeItem('gym.draft'); localStorage.removeItem('gym.queue'); } catch (e) { } }
+  var WKEY = 'gym.mockworld', SKEY = 'gym.mocksession';
+  var resetMode = (/[?&]reset(?:=([a-z]+))?/.exec(location.search) || [])[1];
+  var doReset = /[?&]reset\b/.test(location.search);
+  if (doReset) { try { [WKEY, SKEY, 'gym.mockdb', 'gym.draft', 'gym.queue'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { } }
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function dstr(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -13,7 +17,7 @@
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
 
   function seed() {
-    var db = { seq: 100, exercises: [], templates: [], workouts: [], devices: [], state: {}, bodyWeights: [] };
+    var db = { seq: 100, exercises: [], templates: [], workouts: [], state: {}, bodyWeights: [] };
     var ex = [
       ['Bench press', 0, ['bench']], ['Wide-grip lat pulldown', 0, ['lat pulldown wide']], ['Dumbbell shoulder press', 0, []],
       ['Cable row', 0, ['seated row']], ['Dumbbell lateral raise', 0, ['lat raise']], ['Cable biceps curl', 0, []],
@@ -23,8 +27,6 @@
     ex.forEach(function (e, i) { db.exercises.push({ id: i + 1, name: e[0], kind: e[1], archived: false, aliases: e[2] }); });
     db.templates.push({ id: 1, name: 'A', position: 1, archived: false, exerciseIds: [1, 2, 3, 4, 5, 6, 7] });
     db.templates.push({ id: 2, name: 'B', position: 2, archived: false, exerciseIds: [4, 8, 9, 5, 10, 11] });
-    db.devices.push({ id: 1, label: 'Demo browser', createdAt: new Date(Date.now() - 864e5 * 20).toISOString(), lastSeenAt: new Date().toISOString(), current: true });
-    db.devices.push({ id: 2, label: 'Laptop', createdAt: new Date(Date.now() - 864e5 * 19).toISOString(), lastSeenAt: new Date(Date.now() - 864e5 * 3).toISOString(), current: false });
 
     // Made-up history: alternating A / B every 2–3 days, slowly progressing.
     var plan = [[13, 1], [11, 2], [8, 1], [6, 2], [4, 1], [2, 2]];
@@ -55,12 +57,58 @@
     if (e) e.weightKg = kg; else db.bodyWeights.push({ id: ++db.seq, date: date, weightKg: kg });
   }
 
-  var db;
-  try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) { db = null; }
-  if (!db) db = seed();
-  if (!db.bodyWeights) db.bodyWeights = [];
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { } }
+  function emptyDb() { return { seq: 100, exercises: [], templates: [], workouts: [], state: {}, bodyWeights: [] }; }
+  function nowIso() { return new Date().toISOString(); }
+  function token() { var a = ''; for (var i = 0; i < 4; i++) a += Math.random().toString(36).slice(2, 10); return a; }
+
+  // The world: users, sessions, invites, and one data set per user (like user_id on every table).
+  var world;
+  try { world = JSON.parse(localStorage.getItem(WKEY)); } catch (e) { world = null; }
+  if (!world) {
+    world = { seq: 10, users: [], sessions: [], invites: [], data: {} };
+    world.users.push({ id: 1, username: resetMode === 'migrated' ? null : 'demo', pin: resetMode === 'migrated' ? null : '1234', isOwner: true,
+      failed: 0, lockedUntil: null, createdAt: new Date(Date.now() - 864e5 * 20).toISOString() });
+    world.data[1] = seed();
+    world.sessions.push({ id: ++world.seq, userId: 1, token: 'old-laptop', label: 'Mac · Safari', createdAt: new Date(Date.now() - 864e5 * 19).toISOString(), lastSeenAt: new Date(Date.now() - 864e5 * 3).toISOString() });
+    if (resetMode !== 'loggedout') {
+      var tk = token();
+      world.sessions.push({ id: ++world.seq, userId: 1, token: tk, label: 'Demo browser', createdAt: new Date(Date.now() - 864e5 * 20).toISOString(), lastSeenAt: nowIso() });
+      try { localStorage.setItem(SKEY, tk); } catch (e) { }
+    }
+  }
+  var db = null; // the current user's data, set per call
+  function persist() { try { localStorage.setItem(WKEY, JSON.stringify(world)); } catch (e) { } }
   persist();
+
+  function cookie() { try { return localStorage.getItem(SKEY); } catch (e) { return null; } }
+  function setCookie(v) { try { if (v) localStorage.setItem(SKEY, v); else localStorage.removeItem(SKEY); } catch (e) { } }
+  function current() {
+    var tk = cookie(); if (!tk) return null;
+    var sess = world.sessions.filter(function (x) { return x.token === tk; })[0];
+    if (!sess) return null;
+    var u = world.users.filter(function (x) { return x.id === sess.userId; })[0];
+    return u ? { user: u, session: sess } : null;
+  }
+  function userJson(u) { return { id: u.id, username: u.username, isOwner: !!u.isOwner, needsSetup: u.username == null }; }
+  function startSession(u) {
+    var tk = token();
+    world.sessions.push({ id: ++world.seq, userId: u.id, token: tk, label: 'Demo browser', createdAt: nowIso(), lastSeenAt: nowIso() });
+    setCookie(tk);
+  }
+  function validUser(n) { return /^[\p{L}\p{N}._-]{3,24}$/u.test(n || ''); }
+  function checkUser(n) { if (!validUser(n)) throw err(400, 'A username has 3–24 characters: letters, digits, dot, underscore or hyphen.'); }
+  function checkPin(p) { if (!/^\d{4}$/.test(p || '')) throw err(400, 'The PIN must be exactly 4 digits.'); }
+  function taken(n) { return world.users.some(function (u) { return u.username && u.username.toLocaleLowerCase() === n.toLocaleLowerCase(); }); }
+  function lockMinutes(f) { return f >= 15 && f % 5 === 0 ? 1440 : f === 10 ? 60 : f === 5 ? 15 : 0; }
+  function liveInvite(tk) {
+    var now = nowIso();
+    return world.invites.filter(function (i) { return i.token === tk && !i.usedAt && i.expiresAt > now; })[0];
+  }
+  function newInvite(kind, userId, ms, by) {
+    var iv = { id: ++world.seq, token: token(), kind: kind, userId: userId, createdBy: by, createdAt: nowIso(), expiresAt: new Date(Date.now() + ms).toISOString(), usedAt: null };
+    world.invites.push(iv); persist();
+    return { token: iv.token, expiresAt: iv.expiresAt };
+  }
 
   function err(status, msg) { var e = new Error(msg); e.status = status; return e; }
   function exById(id) { return db.exercises.filter(function (e) { return e.id === id; })[0]; }
@@ -250,7 +298,6 @@
       return { totals: totals, bodyWeight: body, exercises: list };
     },
     backup: function () { return clone(db); },
-    devices: function () { return { devices: clone(db.devices), maxDevices: 3, enrollOpen: false }; },
     'bodyweight-save': function (p, b) { var kg = num(b.weightKg); if (kg == null || kg < 20 || kg > 300) throw err(400, 'Body weight must be between 20 and 300.'); upsertBw(b.date, kg); persist(); return { ok: true }; },
     'bodyweight-delete': function (p, b) { db.bodyWeights = db.bodyWeights.filter(function (x) { return x.id !== b.id; }); persist(); return { ok: true }; },
     import: function (p, b) {
@@ -258,8 +305,9 @@
       var r = { exercisesAdded: 0, aliasesAdded: 0, templatesAdded: 0, workoutsAdded: 0, workoutsSkipped: 0, setsAdded: 0, bodyWeightsAdded: 0 };
       function find(n) { n = n.toLocaleLowerCase(); return db.exercises.filter(function (x) { return x.name.toLocaleLowerCase() === n || x.aliases.some(function (a) { return a.toLocaleLowerCase() === n; }); })[0]; }
       (b.exercises || []).forEach(function (e) {
-        var x = find(e.name);
-        if (!x) { x = { id: ++db.seq, name: e.name, kind: e.kind || 0, archived: false, aliases: [] }; db.exercises.push(x); r.exercisesAdded++; }
+        var x = (e.catalogId && db.exercises.filter(function (y) { return y.catalogId === e.catalogId; })[0]) || find(e.name);
+        if (!x) { x = { id: ++db.seq, name: e.name, kind: e.kind || 0, archived: false, aliases: [], catalogId: e.catalogId || null }; db.exercises.push(x); r.exercisesAdded++; }
+        else if (e.catalogId && !x.catalogId && !db.exercises.some(function (y) { return y.catalogId === e.catalogId; })) x.catalogId = e.catalogId;
         (e.aliases || []).forEach(function (a) { if (!find(a)) { x.aliases.push(a); r.aliasesAdded++; } });
       });
       (b.templates || []).forEach(function (t) {
@@ -284,7 +332,96 @@
       });
       persist(); return r;
     },
-    'device-delete': function (p, b) { db.devices = db.devices.filter(function (d) { return d.id !== b.id; }); persist(); return { ok: true }; }
+  };
+
+  // ---- accounts (mirrors ApiAccount.cs) ----
+  var LEVEL = { me: 0, 'invite-check': 0, login: 0, register: 0, redeem: 0, onboard: 1, logout: 1,
+    users: 3, 'invite-create': 3, 'invite-revoke': 3, 'user-recovery': 3, 'user-unlock': 3 };
+  var acct = {
+    me: function (p, b, cur) { if (!cur) throw err(401, 'Not logged in.'); cur.session.lastSeenAt = nowIso(); persist(); return { user: userJson(cur.user) }; },
+    'invite-check': function (p) {
+      var iv = liveInvite(p.t);
+      if (!iv) throw err(404, 'This link is not valid any more.');
+      var u = iv.userId ? world.users.filter(function (x) { return x.id === iv.userId; })[0] : null;
+      var r = { kind: iv.kind === 0 ? 'new' : 'device', username: u ? u.username : null };
+      if (p.u != null) { r.usernameValid = validUser(p.u); r.usernameFree = !taken(p.u); }
+      return r;
+    },
+    login: function (p, b) {
+      var u = world.users.filter(function (x) { return x.username && x.username.toLocaleLowerCase() === String(b.username || '').trim().toLocaleLowerCase(); })[0];
+      if (!u || !u.pin) throw err(401, 'Username or PIN is wrong.');
+      var now = Date.now();
+      if (u.lockedUntil && Date.parse(u.lockedUntil) > now) throw err(429, 'Too many wrong PINs. Try again in ' + Math.ceil((Date.parse(u.lockedUntil) - now) / 60000) + ' minutes.');
+      if (u.pin !== b.pin) {
+        u.failed++;
+        var m = lockMinutes(u.failed);
+        u.lockedUntil = m ? new Date(now + m * 60000).toISOString() : null;
+        persist();
+        if (m) throw err(429, 'Too many wrong PINs. Try again in ' + m + ' minutes.');
+        throw err(401, 'Username or PIN is wrong.');
+      }
+      u.failed = 0; u.lockedUntil = null;
+      startSession(u); persist();
+      return { user: userJson(u) };
+    },
+    register: function (p, b) {
+      var iv = liveInvite(b.token);
+      if (!iv || iv.kind !== 0) throw err(404, 'This link is not valid any more.');
+      var n = String(b.username || '').trim(); checkUser(n); checkPin(b.pin);
+      if (taken(n)) throw err(409, 'That username is taken.');
+      var u = { id: ++world.seq, username: n, pin: b.pin, isOwner: false, failed: 0, lockedUntil: null, createdAt: nowIso() };
+      world.users.push(u); world.data[u.id] = emptyDb();
+      iv.usedAt = nowIso(); iv.usedBy = u.id;
+      startSession(u); persist();
+      return { user: userJson(u) };
+    },
+    redeem: function (p, b) {
+      var iv = liveInvite(b.token);
+      if (!iv || iv.kind !== 1 || !iv.userId) throw err(404, 'This link is not valid any more.');
+      var u = world.users.filter(function (x) { return x.id === iv.userId; })[0];
+      iv.usedAt = nowIso(); u.failed = 0; u.lockedUntil = null;
+      startSession(u); persist();
+      return { user: userJson(u) };
+    },
+    onboard: function (p, b, cur) {
+      if (cur.user.username != null) throw err(400, 'The username is already set.');
+      var n = String(b.username || '').trim(); checkUser(n); checkPin(b.pin);
+      if (taken(n)) throw err(409, 'That username is taken.');
+      cur.user.username = n; cur.user.pin = b.pin; persist();
+      return { user: userJson(cur.user) };
+    },
+    logout: function (p, b, cur) { world.sessions = world.sessions.filter(function (x) { return x.id !== cur.session.id; }); setCookie(null); persist(); return { ok: true }; },
+    'logout-all': function (p, b, cur) { world.sessions = world.sessions.filter(function (x) { return x.userId !== cur.user.id; }); setCookie(null); persist(); return { ok: true }; },
+    account: function (p, b, cur) {
+      return { user: userJson(cur.user), sessions: world.sessions.filter(function (x) { return x.userId === cur.user.id; })
+        .sort(function (a, c) { return a.lastSeenAt < c.lastSeenAt ? 1 : -1; })
+        .map(function (x) { return { id: x.id, label: x.label, createdAt: x.createdAt, lastSeenAt: x.lastSeenAt, current: x.id === cur.session.id }; }) };
+    },
+    'pin-change': function (p, b, cur) { checkPin(b.pin); cur.user.pin = b.pin; cur.user.failed = 0; cur.user.lockedUntil = null; persist(); return { ok: true }; },
+    'device-link': function (p, b, cur) { return newInvite(1, cur.user.id, 864e5, cur.user.id); },
+    'session-delete': function (p, b, cur) {
+      world.sessions = world.sessions.filter(function (x) { return !(x.id === b.id && x.userId === cur.user.id); });
+      if (b.id === cur.session.id) setCookie(null);
+      persist(); return { ok: true };
+    },
+    users: function () {
+      var now = nowIso();
+      return {
+        users: world.users.map(function (u) {
+          var seen = world.sessions.filter(function (x) { return x.userId === u.id; }).map(function (x) { return x.lastSeenAt; }).sort().pop() || null;
+          return { id: u.id, username: u.username, isOwner: !!u.isOwner, createdAt: u.createdAt, lastSeenAt: seen, workouts: (world.data[u.id] || emptyDb()).workouts.length,
+            failedCount: u.failed, lockedUntil: u.lockedUntil && u.lockedUntil > now ? u.lockedUntil : null, warning: u.failed >= 15 };
+        }),
+        invites: world.invites.filter(function (i) { return i.kind === 0 && !i.usedAt && i.expiresAt > now; }).map(function (i) { return { id: i.id, createdAt: i.createdAt, expiresAt: i.expiresAt }; })
+      };
+    },
+    'invite-create': function (p, b, cur) { return newInvite(0, null, 7 * 864e5, cur.user.id); },
+    'invite-revoke': function (p, b) { world.invites = world.invites.filter(function (i) { return !(i.id === b.id && !i.usedAt); }); persist(); return { ok: true }; },
+    'user-recovery': function (p, b, cur) {
+      if (!world.users.some(function (u) { return u.id === b.id; })) throw err(404, 'User not found.');
+      return newInvite(1, b.id, 7 * 864e5, cur.user.id);
+    },
+    'user-unlock': function (p, b) { world.users.forEach(function (u) { if (u.id === b.id) { u.failed = 0; u.lockedUntil = null; } }); persist(); return { ok: true }; }
   };
 
   window.GymMock = {
@@ -293,14 +430,23 @@
         setTimeout(function () {
           try {
             if (window.GymMock.offline && body) { var e = new Error('offline'); e.offline = true; throw e; }
-            var fn = routes[route];
+            var fn = acct[route] || routes[route];
             if (!fn) throw err(404, 'Unknown route.');
-            resolve(clone(fn(params || {}, body || {})));
+            var level = LEVEL[route] != null ? LEVEL[route] : 2;
+            var cur = current();
+            if (level >= 1 && !cur) throw err(401, 'Not logged in.');
+            if (level >= 2 && cur.user.username == null) throw err(403, 'Choose a username first.');
+            if (level >= 3 && !cur.user.isOwner) throw err(403, 'Only the owner can do that.');
+            db = cur ? (world.data[cur.user.id] || (world.data[cur.user.id] = emptyDb())) : null;
+            var out = fn(params || {}, body || {}, cur);
+            if (!acct[route] && body) persist();
+            resolve(clone(out));
           } catch (e) { reject(e); }
         }, 60);
       });
     },
     offline: false,
-    db: function () { return db; }
+    db: function () { var c = current(); return c ? world.data[c.user.id] : null; },
+    world: function () { return world; }
   };
 })();
