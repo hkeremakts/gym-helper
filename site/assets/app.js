@@ -67,7 +67,7 @@
       copy_link: 'Bağlantıyı kopyala', link_copied: 'Bağlantı kopyalandı', valid_until: '{when} kadar geçerli',
       sessions: 'Giriş yapılmış cihazlar', logout: 'Çıkış yap', logout_all: 'Her yerden çıkış yap', logout_all_q: 'Bu cihaz dahil tüm cihazlardan çıkış yapılsın mı?',
       sec_users: 'Kullanıcılar', invite_btn: '+ Davet bağlantısı', invite_help: 'Bağlantıyı davet ettiğin kişiye gönder. 7 gün geçerli, tek kullanımlık.',
-      pending_invites: 'Bekleyen davetler', revoke: 'İptal et', no_username: '(kullanıcı adı seçilmedi)', owner_tag: 'sahip', user_workouts: '{n} antrenman', login_wrong: 'Kullanıcı adı ya da PIN yanlış.', login_locked: 'Çok fazla yanlış PIN. {n} dakika sonra tekrar dene.',
+      pending_invites: 'Bekleyen davetler', revoke: 'İptal et', no_username: '(kullanıcı adı seçilmedi)', owner_tag: 'sahip', user_workouts: '{n} antrenman', login_wrong: 'Kullanıcı adı ya da PIN yanlış.', ai_in_n: '{n} antrenmanda', ai_keep_each: 'Her birini ayrı, kendi hareketim olarak bırak', login_locked: 'Çok fazla yanlış PIN. {n} dakika sonra tekrar dene.',
       locked_warn: 'Çok fazla yanlış PIN denemesi', unlock: 'Kilidi aç', recovery: 'Kurtarma bağlantısı',
       recovery_help: 'Bu bağlantıyı {u} kişisine gönder: yeni cihazında hesabına girer. 7 gün geçerli.', created: 'oluşturuldu {when}',
       ai_import: 'Geçmişini içe aktar (yapay zekâ ile)', restore_title: 'Dosyadan içe aktar', ai_title: 'Geçmişini içe aktar',
@@ -147,7 +147,7 @@
       copy_link: 'Copy link', link_copied: 'Link copied', valid_until: 'valid until {when}',
       sessions: 'Logged-in devices', logout: 'Log out', logout_all: 'Log out everywhere', logout_all_q: 'Log out on all devices, including this one?',
       sec_users: 'Users', invite_btn: '+ Invite link', invite_help: 'Send the link to the person you invite. Valid 7 days, works once.',
-      pending_invites: 'Pending invites', revoke: 'Revoke', no_username: '(no username yet)', owner_tag: 'owner', user_workouts: '{n} workouts', login_wrong: 'Username or PIN is wrong.', login_locked: 'Too many wrong PINs. Try again in {n} minutes.',
+      pending_invites: 'Pending invites', revoke: 'Revoke', no_username: '(no username yet)', owner_tag: 'owner', user_workouts: '{n} workouts', login_wrong: 'Username or PIN is wrong.', ai_in_n: 'in {n} workouts', ai_keep_each: 'Keep each as my own, separate exercise', login_locked: 'Too many wrong PINs. Try again in {n} minutes.',
       locked_warn: 'Too many wrong PIN attempts', unlock: 'Unlock', recovery: 'Recovery link',
       recovery_help: 'Send this link to {u}: it logs their new device into their account. Valid 7 days.', created: 'created {when}',
       ai_import: 'Import your history (with AI)', restore_title: 'Import from file', ai_title: 'Import your history',
@@ -1762,23 +1762,62 @@
     return { workouts: workouts, bodyWeights: bws, warnings: warnings, skipped: skipped };
   }
 
-  // Suggests what each exercise name in the answer stands for: one of the user's exercises, a catalog entry, or a new one.
+  // Names the chatbot wrote for the same exercise ("Bench press", "bench press", "Bench Press ") count as one.
+  function nameKey(n) { var k = CAT ? CAT.fold(n) : n.toLocaleLowerCase().trim(); return k || n.toLocaleLowerCase(); }
+
+  // An own exercise linked to a catalog entry wins over the bare catalog entry, so both end up as one row.
+  function normMapping(m) {
+    if (m.type === 'cat') { var mine = exercises().filter(function (e) { return e.catalogId === m.catalogId; })[0]; if (mine) return { type: 'own', exerciseId: mine.id, guess: m.guess }; }
+    return m;
+  }
+
+  function guessMapping(name, spellings) {
+    var lows = spellings.map(function (x) { return x.toLocaleLowerCase(); });
+    var own = exercises().filter(function (e) {
+      return lows.indexOf(e.name.toLocaleLowerCase()) >= 0 || (e.aliases || []).some(function (a) { return lows.indexOf(a.toLocaleLowerCase()) >= 0; });
+    })[0];
+    if (own) return { type: 'own', exerciseId: own.id };
+    for (var i = 0; CAT && i < spellings.length; i++) { var c = CAT.findByName(spellings[i]); if (c) return normMapping({ type: 'cat', catalogId: c.id }); }
+    var top = CAT ? CAT.search(name, exercises(), lang, 1)[0] : null;
+    if (top) return top.exerciseId ? { type: 'own', exerciseId: top.exerciseId, guess: true } : normMapping({ type: 'cat', catalogId: top.catalogId, guess: true });
+    return { type: 'new' };
+  }
+
+  // One group per exercise name (spellings merged), each with what it should become.
   function initialMapping(parsed) {
-    var map = {}, order = [];
-    parsed.workouts.forEach(function (w) { w.exercises.forEach(function (e) { if (!map[e.name]) { map[e.name] = null; order.push(e.name); } }); });
-    order.forEach(function (n) {
-      var low = n.toLocaleLowerCase();
-      var own = exercises().filter(function (e) {
-        return e.name.toLocaleLowerCase() === low || (e.aliases || []).some(function (a) { return a.toLocaleLowerCase() === low; });
-      })[0];
-      if (own) { map[n] = { type: 'own', exerciseId: own.id }; return; }
-      var c = CAT && CAT.findByName(n);
-      if (c) { var mine = exercises().filter(function (e) { return e.catalogId === c.id; })[0]; map[n] = mine ? { type: 'own', exerciseId: mine.id } : { type: 'cat', catalogId: c.id }; return; }
-      var top = CAT ? CAT.search(n, exercises(), lang, 1)[0] : null;
-      if (top) { map[n] = top.exerciseId ? { type: 'own', exerciseId: top.exerciseId, guess: true } : { type: 'cat', catalogId: top.catalogId, guess: true }; return; }
-      map[n] = { type: 'new' };
+    var groups = {}, order = [];
+    parsed.workouts.forEach(function (w, wi) {
+      w.exercises.forEach(function (e) {
+        var k = nameKey(e.name), g = groups[k];
+        if (!g) { g = groups[k] = { key: k, spell: {}, ws: {}, sets: [] }; order.push(k); }
+        g.spell[e.name] = (g.spell[e.name] || 0) + 1;
+        g.ws[wi] = 1;
+        Array.prototype.push.apply(g.sets, e.sets);
+      });
     });
-    return { map: map, order: order };
+    order.forEach(function (k) {
+      var g = groups[k];
+      g.spellings = Object.keys(g.spell).sort(function (x, y) { return g.spell[y] - g.spell[x]; });
+      g.name = g.spellings[0];
+      g.map = guessMapping(g.name, g.spellings);
+    });
+    return { groups: groups, order: order };
+  }
+
+  function targetKey(g) { var m = g.map; return m.type === 'own' ? 'o' + m.exerciseId : m.type === 'cat' ? 'c' + m.catalogId : 'n' + g.key; }
+
+  // Rows for the screen: one per target exercise. Guesses and new exercises first, they need a look.
+  function mappingRows(o) {
+    var rows = {}, list = [];
+    o.map.order.forEach(function (k) {
+      var g = o.map.groups[k], tk = targetKey(g), r = rows[tk];
+      if (!r) { r = rows[tk] = { key: tk, groups: [], ws: {}, guess: false, map: g.map }; list.push(r); }
+      r.groups.push(g); if (g.map.guess) r.guess = true;
+      Object.keys(g.ws).forEach(function (wi) { r.ws[wi] = 1; });
+    });
+    list.forEach(function (r) { r.count = Object.keys(r.ws).length; });
+    function rank(r) { return r.guess ? 0 : r.map.type === 'new' ? 1 : 2; }
+    return list.map(function (r, i) { r.i = i; return r; }).sort(function (x, y) { return rank(x) - rank(y) || x.i - y.i; });
   }
 
   function mappingLabel(m) {
@@ -1793,28 +1832,32 @@
     return sets.some(function (s) { return s.weightKg != null; }) || !sets.length ? 0 : 1;
   }
 
-  function buildAiPayload(o) {
-    var parsed = o.parsed, map = o.map.map, exs = [], target = {};
-    o.map.order.forEach(function (n) {
-      var m = map[n];
-      if (m.type === 'cat') {
-        var c = CAT.byId[m.catalogId];
-        target[n] = c.en;
-        exs.push({ name: c.en, kind: c.kind, catalogId: c.id, aliases: n !== c.en ? [n] : [] });
-      } else if (m.type === 'own') {
-        var e = exerciseById(m.exerciseId);
-        target[n] = e.name;
-        exs.push({ name: e.name, kind: e.kind, aliases: n !== e.name ? [n] : [] });
-      } else {
-        var any = []; parsed.workouts.forEach(function (w) { w.exercises.forEach(function (x) { if (x.name === n) any = any.concat(x.sets); }); });
-        target[n] = n;
-        exs.push({ name: n, kind: kindOfSets(any), aliases: [] });
-      }
+  // labels (optional): filled with the display name for each saved exercise name, for the preview.
+  function buildAiPayload(o, labels) {
+    var parsed = o.parsed, exs = [], target = {};
+    o.map.order.forEach(function (k) {
+      var g = o.map.groups[k], m = g.map, tname, entry;
+      if (m.type === 'cat') { var c = CAT.byId[m.catalogId]; tname = c.en; entry = { name: c.en, kind: c.kind, catalogId: c.id }; }
+      else if (m.type === 'own') { var e = exerciseById(m.exerciseId); tname = e.name; entry = { name: e.name, kind: e.kind }; }
+      else { tname = g.name; entry = { name: g.name, kind: kindOfSets(g.sets) }; }
+      entry.aliases = g.spellings.filter(function (x) { return x !== tname; });
+      exs.push(entry);
+      g.spellings.forEach(function (x) { target[x] = tname; });
+      if (labels) labels[tname] = m.type === 'new' ? g.name : mappingLabel(m);
     });
     return {
       format: 'gym-helper-import-1', exercises: exs, bodyWeights: parsed.bodyWeights,
       workouts: parsed.workouts.map(function (w) {
-        var body = { date: w.date, comment: w.comment, exercises: w.exercises.map(function (e) { return { name: target[e.name], comment: e.comment, sets: e.sets }; }) };
+        // The same exercise twice in a row in one session (often a split by the chatbot) becomes one block.
+        var list = [];
+        w.exercises.forEach(function (e) {
+          var name = target[e.name], prevEx = list[list.length - 1];
+          if (prevEx && prevEx.name === name) {
+            prevEx.sets = prevEx.sets.concat(e.sets);
+            if (e.comment) prevEx.comment = prevEx.comment ? prevEx.comment + '\n' + e.comment : e.comment;
+          } else list.push({ name: name, comment: e.comment, sets: e.sets.slice() });
+        });
+        var body = { date: w.date, comment: w.comment, exercises: list };
         return { clientId: 'ai-' + w.date + '-' + hash8(JSON.stringify(body)), date: w.date, comment: w.comment, exercises: body.exercises };
       })
     };
@@ -1860,24 +1903,30 @@
       prev.appendChild(h('div', null, h('p', { class: 'small', style: 'font-weight:650', text: t('ai_warnings') }), wl));
     }
 
-    // exercise matching
+    // exercise matching: one row per exercise, however many spellings point to it
+    var rows = mappingRows(o);
     prev.appendChild(h('p', { class: 'small', style: 'font-weight:650;margin-top:8px', text: t('ai_mapping') }));
     prev.appendChild(h('p', { class: 'muted small', text: t('ai_mapping_help') }));
     var ml = h('div', { class: 'list' });
-    o.map.order.forEach(function (n) {
-      var m = o.map.map[n];
+    rows.forEach(function (r) {
+      var names = r.groups.map(function (g) { return g.name; });
+      var same = names.length === 1 && r.map.type !== 'new' && nameKey(names[0]) === nameKey(mappingLabel(r.map));
+      function setAll(m) { r.groups.forEach(function (g) { g.map = m; }); o.picking = null; render(); }
       var row = h('div', { class: 'item' },
         h('div', { class: 'spread' },
-          h('span', { class: 'small' }, h('span', { text: n }), ' → ', h('strong', { text: mappingLabel(m) }), m.guess ? h('span', { class: 'muted', text: ' (' + t('ai_guess') + ')' }) : null),
-          h('button', { class: 'btn small ghost', type: 'button', onclick: function () { o.picking = o.picking === n ? null : n; render(); } }, t('change'))));
-      if (o.picking === n) {
-        row.appendChild(exercisePicker(function (r) {
-          if (r.custom) o.map.map[n] = { type: 'new' };
-          else if (r.exerciseId) o.map.map[n] = { type: 'own', exerciseId: r.exerciseId };
-          else o.map.map[n] = { type: 'cat', catalogId: r.catalogId };
-          o.picking = null; render();
+          h('span', { class: 'small' },
+            same ? h('strong', { text: mappingLabel(r.map) }) : [h('span', { text: names.join(', ') }), ' → ', h('strong', { text: mappingLabel(r.map) })],
+            r.guess ? h('span', { class: 'muted', text: ' (' + t('ai_guess') + ')' }) : null,
+            h('span', { class: 'muted', text: ' · ' + t('ai_in_n', { n: r.count }) })),
+          h('button', { class: 'btn small ghost', type: 'button', onclick: function () { o.picking = o.picking === r.key ? null : r.key; render(); } }, t('change'))));
+      if (o.picking === r.key) {
+        row.appendChild(exercisePicker(function (p) {
+          if (p.custom) setAll({ type: 'new' });
+          else if (p.exerciseId) setAll({ type: 'own', exerciseId: p.exerciseId });
+          else setAll(normMapping({ type: 'cat', catalogId: p.catalogId }));
         }, { allowCustom: false }));
-        row.appendChild(h('button', { class: 'linkbtn small', type: 'button', style: 'margin-top:6px', onclick: function () { o.map.map[n] = { type: 'new' }; o.picking = null; render(); } }, t('ai_keep')));
+        row.appendChild(h('button', { class: 'linkbtn small', type: 'button', style: 'margin-top:6px', onclick: function () { setAll({ type: 'new' }); } },
+          t(names.length > 1 ? 'ai_keep_each' : 'ai_keep')));
       }
       ml.appendChild(row);
     });
@@ -1885,9 +1934,10 @@
 
     // samples
     prev.appendChild(h('p', { class: 'small', style: 'font-weight:650;margin-top:8px', text: t('ai_sample') }));
-    p.workouts.slice(0, 3).forEach(function (w) {
+    var labels = {};
+    buildAiPayload(o, labels).workouts.slice(0, 3).forEach(function (w) {
       prev.appendChild(h('div', { class: 'item' }, h('div', { class: 'item-title', text: niceDate(w.date) }),
-        w.exercises.map(function (e) { return h('div', { class: 'exline' }, h('span', { class: 'n', text: e.name }), ' ' + formatSets(e.sets, kindOfSets(e.sets), { notes: true })); })));
+        w.exercises.map(function (e) { return h('div', { class: 'exline' }, h('span', { class: 'n', text: labels[e.name] || e.name }), ' ' + formatSets(e.sets, kindOfSets(e.sets), { notes: true })); })));
     });
 
     var imp = h('button', { class: 'btn primary block', type: 'button', disabled: o.busy }, t('ai_import_btn', { n: p.workouts.length }));
