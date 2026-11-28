@@ -109,7 +109,8 @@
       var lastBw = db.bodyWeights.slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; })[0];
       return {
         exercises: clone(db.exercises).sort(function (a, b) { return a.name.localeCompare(b.name); }),
-        templates: clone(db.templates.filter(function (t) { return !t.archived; })).sort(function (a, b) { return a.position - b.position; }),
+        templates: clone(db.templates.filter(function (t) { return !t.archived; })).sort(function (a, b) { return a.position - b.position; })
+          .map(function (t) { var d = db.workouts.filter(function (w) { return w.templateId === t.id; }).map(function (w) { return w.date; }).sort().pop(); t.lastDate = d || null; return t; }),
         lastWorkout: last ? { date: last.date, templateId: last.templateId, templateName: last.templateId ? tplById(last.templateId).name : null } : null,
         lastTemplateId: lastT ? lastT.templateId : null,
         lastBodyWeightKg: lastBw ? lastBw.weightKg : null,

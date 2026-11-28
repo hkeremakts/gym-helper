@@ -5,12 +5,12 @@
   // ===================================================================== i18n
   var T = {
     tr: {
-      tab_log: 'Antrenman', tab_history: 'Geçmiş', tab_stats: 'İstatistik', tab_export: 'Dışa aktar',
-      title_log: 'Antrenman', title_history: 'Geçmiş', title_stats: 'İstatistik', title_export: 'Claude için dışa aktar',
+      tab_log: 'Antrenman', tab_history: 'Geçmiş', tab_stats: 'İstatistik', tab_export: 'Araçlar',
+      title_log: 'Antrenman', title_history: 'Geçmiş', title_stats: 'İstatistik', title_export: 'Araçlar', sec_claude: 'Claude’a gönder', sec_claude_help: 'Seçtiğin antrenmanları ve sorunu kopyalayıp Claude sohbetine yapıştır.', sec_data: 'Veri', sec_data_help: 'Tüm verilerinin yedeğini indir ya da bir içe aktarma dosyası yükle.',
       last_workout: 'Son antrenman: {name}, {when}', no_workouts: 'Henüz antrenman yok.',
       today: 'bugün', yesterday: 'dün', days_ago: '{n} gün önce', in_days: '{n} gün sonra',
       custom_workout: 'Özel antrenman', template_optional: 'Şablon (isteğe bağlı)', suggested: 'sıradaki',
-      no_templates: 'Henüz şablon yok. Dışa aktar sekmesinin altındaki Ayarlar’dan ekleyebilirsin.',
+      no_templates: 'Henüz şablon yok.',
       date: 'Tarih', body_weight: 'Kilo (kg)', start_workout: 'Antrenmanı başlat',
       started_at: '{time} başladı', last_time: 'Son', next_time: 'Hedef', comment: 'Yorum', next_time_ph: 'Bir dahaki sefere hedef',
       comment_ph: 'Nasıl geçti?', kg: 'kg', reps: 'tekrar', sec: 'sn', form: 'form',
@@ -56,12 +56,12 @@
       import_done: '{w} antrenman, {s} set, {e} hareket, {t} şablon eklendi. {k} antrenman zaten vardı.'
     },
     en: {
-      tab_log: 'Log', tab_history: 'History', tab_stats: 'Stats', tab_export: 'Export',
-      title_log: 'Workout', title_history: 'History', title_stats: 'Stats', title_export: 'Export for Claude',
+      tab_log: 'Log', tab_history: 'History', tab_stats: 'Stats', tab_export: 'Tools',
+      title_log: 'Workout', title_history: 'History', title_stats: 'Stats', title_export: 'Tools', sec_claude: 'Send to Claude', sec_claude_help: 'Copy the chosen workouts and your question, then paste them into a Claude chat.', sec_data: 'Data', sec_data_help: 'Download a backup of all your data, or load an import file.',
       last_workout: 'Last workout: {name}, {when}', no_workouts: 'No workouts yet.',
       today: 'today', yesterday: 'yesterday', days_ago: '{n} days ago', in_days: 'in {n} days',
       custom_workout: 'Custom workout', template_optional: 'Template (optional)', suggested: 'next',
-      no_templates: 'No templates yet. Add them under Settings at the bottom of the Export tab.',
+      no_templates: 'No templates yet.',
       date: 'Date', body_weight: 'Body weight (kg)', start_workout: 'Start workout',
       started_at: 'started {time}', last_time: 'Last', next_time: 'Target', comment: 'Comment', next_time_ph: 'Target for next time',
       comment_ph: 'How did it go?', kg: 'kg', reps: 'reps', sec: 'sec', form: 'form',
@@ -473,12 +473,12 @@
   }
 
   // ===================================================================== Log: start screen
+  // Suggests the template not done for the longest time (A/B alternate); templates never used are not suggested.
   function suggestedTemplateId() {
-    var list = templates();
-    if (!list.length) return null;
-    var last = S.start && S.start.lastTemplateId;
-    var i = list.map(function (x) { return x.id; }).indexOf(last);
-    return list[(i + 1) % list.length].id;
+    var used = templates().filter(function (x) { return x.lastDate; });
+    if (!used.length) return templates().length ? templates()[0].id : null;
+    used.sort(function (a, b) { return a.lastDate < b.lastDate ? -1 : a.lastDate > b.lastDate ? 1 : 0; });
+    return used[0].id;
   }
 
   function renderStart(main) {
@@ -516,6 +516,12 @@
       });
       tplSection.appendChild(chips);
     } else tplSection.appendChild(h('p', { class: 'muted small', text: t('no_templates') }));
+    if (S.startTpl) {
+      tplSection.appendChild(templateForm(S.startTpl, function () { S.startTpl = null; }));
+    } else {
+      tplSection.appendChild(h('button', { class: 'btn small', type: 'button', style: 'margin-top:10px',
+        onclick: function () { S.startTpl = { id: null, name: '', exerciseIds: [] }; render(); } }, t('new_template')));
+    }
     main.appendChild(tplSection);
 
     var startBtn = h('button', { class: 'btn primary block', type: 'button' },
@@ -1111,7 +1117,9 @@
       chips.appendChild(h('button', { class: 'chip', type: 'button', 'aria-pressed': S.exportRange === c[0] ? 'true' : 'false',
         onclick: function () { S.exportRange = c[0]; store.set('gym.exportRange', c[0]); render(); } }, t(c[1])));
     });
-    var rangeSec = h('div', { class: 'section' }, h('h2', { text: t('range') }), chips);
+    main.appendChild(h('div', { class: 'group-head' }, h('h2', { class: 'group-title', text: t('sec_claude') }),
+      h('p', { class: 'muted small', text: t('sec_claude_help') })));
+    var rangeSec = h('div', { class: 'section' }, h('h3', { class: 'sub', text: t('range') }), chips);
     if (S.exportRange === 'custom') {
       var f = h('input', { class: 'input', type: 'date', value: params.from, onchange: function () { S.exportFrom = f.value; render(); } });
       var to = h('input', { class: 'input', type: 'date', value: params.to, onchange: function () { S.exportTo = to.value; render(); } });
@@ -1143,10 +1151,11 @@
         api('export-mark', null, {}).then(function (r) { if (S.exp && S.exp.data) S.exp.data.lastExportAt = r.lastExportAt; }).catch(function () { });
       });
     });
-    main.appendChild(h('div', { class: 'section stack' }, copyBtn, h('h2', { text: t('preview') }), pre,
-      h('p', null, h('a', { class: 'linkbtn', href: MOCK ? '#' : '/api.ashx?r=backup', onclick: MOCK ? function (ev) { ev.preventDefault(); mockBackup(); } : null }, t('backup')))));
+    main.appendChild(h('div', { class: 'section stack' }, copyBtn, h('h3', { class: 'sub', text: t('preview') }), pre));
 
-    main.appendChild(renderSettings());
+    main.appendChild(renderTemplatesSettings());
+    main.appendChild(renderData());
+    main.appendChild(renderDevicesSettings());
   }
 
   function copyText(text, pre) {
@@ -1172,13 +1181,13 @@
   }
 
   // ===================================================================== Settings
-  function renderSettings() {
-    var wrap = h('div', { class: 'section' }, h('h2', { style: 'font-size:1.2rem;margin-top:12px', text: t('settings') }));
-    wrap.appendChild(renderTemplatesSettings());
-    wrap.appendChild(renderExercisesSettings());
-    wrap.appendChild(renderDevicesSettings());
-    wrap.appendChild(renderImport());
-    return wrap;
+  function renderData() {
+    var sec = h('div', { class: 'group' }, h('h2', { class: 'group-title', text: t('sec_data') }),
+      h('p', { class: 'muted small', text: t('sec_data_help') }),
+      h('p', { class: 'section' }, h('a', { class: 'btn small', href: MOCK ? '#' : '/api.ashx?r=backup',
+        onclick: MOCK ? function (ev) { ev.preventDefault(); mockBackup(); } : null }, t('backup'))));
+    sec.appendChild(renderImport());
+    return sec;
   }
 
   function renderImport() {
@@ -1202,14 +1211,14 @@
       };
       reader.readAsText(f);
     });
-    return h('div', { class: 'section stack' }, h('h2', { text: t('import_title') }),
+    return h('div', { class: 'section stack' }, h('h3', { class: 'sub', text: t('import_title') }),
       h('p', { class: 'muted small', text: t('import_help') }), fileIn,
       S.importFile ? h('p', { class: 'small', text: S.importFile.name }) : null,
       btn, h('p', { class: 'small', role: 'status', text: S.importResult || '' }));
   }
 
   function renderDevicesSettings() {
-    var sec = h('div', { class: 'section' }, h('h2', { text: t('devices') }));
+    var sec = h('div', { class: 'group' }, h('h2', { class: 'group-title', text: t('devices') }));
     var st = S.settings;
     if (!st.devices) { st.devices = 'loading'; api('devices').then(function (d) { st.devices = d; if (S.tab === 'export') render(); }).catch(fail); }
     if (!st.devices || st.devices === 'loading') { sec.appendChild(h('p', { class: 'muted', text: t('loading') })); return sec; }
@@ -1233,49 +1242,9 @@
     return sec;
   }
 
-  function renderExercisesSettings() {
-    var st = S.settings;
-    var sec = h('div', { class: 'section' }, h('div', { class: 'spread' }, h('h2', { text: t('exercises') }),
-      h('button', { class: 'btn small', type: 'button', onclick: function () { st.editEx = { id: null, name: '', kind: 0, aliases: [], archived: false }; render(); } }, t('new_exercise'))));
-    if (st.editEx && !st.editEx.id) sec.appendChild(exerciseForm(st.editEx));
-    var list = h('div', { class: 'list', style: 'margin-top:8px' });
-    if (!exercises().length) list.appendChild(h('p', { class: 'muted small', style: 'padding:10px 0', text: t('no_exercises_yet') }));
-    exercises().forEach(function (e) {
-      var item = h('div', { class: 'item' });
-      item.appendChild(h('button', { class: 'item-toggle', type: 'button', onclick: function () {
-        st.editEx = (st.editEx && st.editEx.id === e.id) ? null : { id: e.id, name: e.name, kind: e.kind, aliases: (e.aliases || []).slice(), archived: e.archived }; render();
-      } }, h('div', { class: 'item-head' }, h('span', { class: 'item-title', text: nameOf(e.id, e.name) }),
-        h('span', { class: 'muted small', text: t('kind_' + e.kind) + (e.archived ? ' · ' + t('archived') : '') })),
-        e.aliases && e.aliases.length ? h('div', { class: 'note', text: e.aliases.join(', ') }) : null));
-      if (st.editEx && st.editEx.id === e.id) item.appendChild(exerciseForm(st.editEx));
-      list.appendChild(item);
-    });
-    sec.appendChild(list);
-    return sec;
-  }
-
-  function exerciseForm(ed) {
-    var nameIn = h('input', { class: 'input', value: ed.name, maxlength: '100' });
-    var kindSel = h('select', { class: 'select' }, [0, 1, 2].map(function (k) { return h('option', { value: String(k), selected: ed.kind === k }, t('kind_' + k)); }));
-    var aliasIn = h('input', { class: 'input', value: ed.aliases.join(', ') });
-    var arch = h('input', { type: 'checkbox', checked: ed.archived });
-    return h('form', { class: 'stack', style: 'margin-top:10px', onsubmit: function (ev) {
-      ev.preventDefault();
-      api('exercise-save', null, { id: ed.id, name: nameIn.value.trim(), kind: +kindSel.value, archived: arch.checked,
-        aliases: aliasIn.value.split(',').map(function (s) { return s.trim(); }).filter(function (s) { return s; }) })
-        .then(function () { S.settings.editEx = null; toast(t('saved')); return refreshStart(); }).then(render).catch(fail);
-    } },
-      h('label', { class: 'field' }, h('span', { text: t('name') }), nameIn),
-      h('label', { class: 'field' }, h('span', { text: t('kind') }), kindSel),
-      h('label', { class: 'field' }, h('span', { text: t('aliases') }), aliasIn),
-      h('label', { class: 'row' }, arch, h('span', { text: t('archived') })),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary small', type: 'submit' }, t('save')),
-        h('button', { class: 'btn small ghost', type: 'button', onclick: function () { S.settings.editEx = null; render(); } }, t('cancel'))));
-  }
-
   function renderTemplatesSettings() {
     var st = S.settings;
-    var sec = h('div', { class: 'section' }, h('div', { class: 'spread' }, h('h2', { text: t('templates') }),
+    var sec = h('div', { class: 'group' }, h('div', { class: 'spread' }, h('h2', { class: 'group-title', text: t('templates') }),
       h('button', { class: 'btn small', type: 'button', onclick: function () { st.editTpl = { id: null, name: '', exerciseIds: [] }; render(); } }, t('new_template'))));
     if (st.editTpl && !st.editTpl.id) sec.appendChild(templateForm(st.editTpl));
     var list = h('div', { class: 'list', style: 'margin-top:8px' });
@@ -1292,8 +1261,9 @@
     return sec;
   }
 
-  function templateForm(ed) {
+  function templateForm(ed, onClose) {
     var st = S.settings;
+    var close = onClose || function () { st.editTpl = null; };
     var nameIn = h('input', { class: 'input', value: ed.name, maxlength: '50', oninput: function () { ed.name = nameIn.value; } });
     var rows = h('div', { class: 'list' });
     ed.exerciseIds.forEach(function (id, i) {
@@ -1314,17 +1284,17 @@
       ev.preventDefault();
       if (!ed.name.trim()) { nameIn.focus(); return; }
       api('template-save', null, { id: ed.id, name: ed.name.trim(), exerciseIds: ed.exerciseIds })
-        .then(function () { st.editTpl = null; toast(t('saved')); return refreshStart(); }).then(render).catch(fail);
+        .then(function () { close(); toast(t('saved')); return refreshStart(); }).then(render).catch(fail);
     } },
       h('label', { class: 'field' }, h('span', { text: t('template_name') }), nameIn),
       h('div', null, h('span', { class: 'muted small', text: t('template_exercises') }), rows), sel,
       h('div', { class: 'row' }, h('button', { class: 'btn primary small', type: 'submit' }, t('save')),
-        h('button', { class: 'btn small ghost', type: 'button', onclick: function () { st.editTpl = null; render(); } }, t('cancel')),
+        h('button', { class: 'btn small ghost', type: 'button', onclick: function () { close(); render(); } }, t('cancel')),
         ed.id ? h('button', { class: 'btn small danger', type: 'button', onclick: function () { st.confirmTpl = ed.id; render(); } }, t('delete_template')) : null));
     if (ed.id && st.confirmTpl === ed.id) {
       form.appendChild(h('div', { class: 'confirm' }, h('span', { style: 'flex:1', text: t('delete_template_q') }),
         h('button', { class: 'btn small danger', type: 'button', onclick: function () {
-          api('template-delete', null, { id: ed.id }).then(function () { st.editTpl = null; st.confirmTpl = null; return refreshStart(); }).then(render).catch(fail);
+          api('template-delete', null, { id: ed.id }).then(function () { close(); st.confirmTpl = null; return refreshStart(); }).then(render).catch(fail);
         } }, t('delete')),
         h('button', { class: 'btn small', type: 'button', onclick: function () { st.confirmTpl = null; render(); } }, t('cancel'))));
     }

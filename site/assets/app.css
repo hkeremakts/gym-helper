@@ -245,3 +245,9 @@ table.stats td.num { white-space: nowrap; }
 .picker-meta .tag { color: var(--accent); font-weight: 600; }
 .picker-new { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; padding: 10px 2px 0; }
 .picker-new .select { width: auto; min-height: 36px; padding: 4px 8px; font-size: 0.9rem; }
+
+/* ---- Tools page groups ---- */
+.group-head { margin-bottom: 4px; }
+.group { margin-top: 36px; padding-top: 22px; border-top: 1px solid var(--line); }
+.group-title { font-size: 1.2rem; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 4px; }
+h3.sub { font-size: 0.95rem; font-weight: 650; margin: 0 0 8px; }

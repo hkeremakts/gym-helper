@@ -149,7 +149,9 @@ public static class Api
 
     static List<Dictionary<string, object>> TemplateList(SqlConnection c)
     {
-        var rows = Db.Rows(c, null, "SELECT id, name, position FROM templates WHERE archived = 0 ORDER BY position, name");
+        var rows = Db.Rows(c, null, @"SELECT t.id, t.name, t.position,
+            (SELECT MAX(w.[date]) FROM workouts w WHERE w.template_id = t.id) AS last_date
+            FROM templates t WHERE t.archived = 0 ORDER BY t.position, t.name");
         var links = Db.Rows(c, null, "SELECT template_id, exercise_id FROM template_exercises ORDER BY template_id, position");
         var list = new List<Dictionary<string, object>>();
         foreach (var r in rows)
@@ -158,6 +160,7 @@ public static class Api
             var d = D();
             d["id"] = id;
             d["name"] = r["name"];
+            d["lastDate"] = Http.DateStr(r["last_date"]);
             d["exerciseIds"] = links.Where(l => Convert.ToInt32(l["template_id"]) == id).Select(l => (object)Convert.ToInt32(l["exercise_id"])).ToList();
             list.Add(d);
         }
