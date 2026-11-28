@@ -99,7 +99,7 @@ public static class Auth
 
     // ---- Username --------------------------------------------------------------------------
 
-    /// <summary>3–24 characters: letters (any language), digits, dot, underscore, hyphen.</summary>
+    /// <summary>3-24 characters: letters (any language), digits, dot, underscore, hyphen.</summary>
     public static bool ValidUsername(string u)
     {
         return u != null && Regex.IsMatch(u, @"^[\p{L}\p{N}._-]{3,24}$");
@@ -163,7 +163,7 @@ public static class Auth
         SetCookie(ctx, token);
     }
 
-    /// <summary>A short human name for a browser, e.g. "iPhone · Safari".</summary>
+    /// <summary>A short human name for a browser, e.g. "iPhone - Safari" (with a middle dot).</summary>
     public static string DeviceLabel(string ua)
     {
         ua = ua ?? "";
@@ -171,6 +171,6 @@ public static class Auth
             : ua.Contains("Macintosh") ? "Mac" : ua.Contains("Windows") ? "Windows" : ua.Contains("Linux") ? "Linux" : "Browser";
         string browser = ua.Contains("Edg/") ? "Edge" : ua.Contains("OPR/") ? "Opera" : ua.Contains("Firefox/") || ua.Contains("FxiOS") ? "Firefox"
             : ua.Contains("CriOS") || ua.Contains("Chrome/") ? "Chrome" : ua.Contains("Safari/") ? "Safari" : "";
-        return browser.Length > 0 ? device + " · " + browser : device;
+        return browser.Length > 0 ? device + " \u00B7 " + browser : device;
     }
 }

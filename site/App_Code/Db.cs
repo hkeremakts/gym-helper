@@ -283,6 +283,10 @@ public static class Db
         @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ux_workouts_user_client')
             CREATE UNIQUE INDEX ux_workouts_user_client ON dbo.workouts(user_id, client_id) WHERE user_id IS NOT NULL AND client_id IS NOT NULL",
         @"IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_workouts_user_date')
-            CREATE INDEX ix_workouts_user_date ON dbo.workouts(user_id, [date])"
+            CREATE INDEX ix_workouts_user_date ON dbo.workouts(user_id, [date])",
+
+        // Repair device names saved while Auth.cs had a raw middle dot (IIS read it as "\u00C2\u00B7").
+        // Regular string on purpose: C# sources stay ASCII, because IIS compiles them with the Windows code page.
+        "UPDATE dbo.sessions SET label = REPLACE(label, N'\u00C2\u00B7', N'\u00B7') WHERE label LIKE N'%\u00C2\u00B7%'"
     };
 }

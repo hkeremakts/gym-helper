@@ -19,7 +19,7 @@ public class CheckHandler : IHttpHandler
         StringBuilder sb = new StringBuilder();
         bool hasConn = Settings.ConnectionString.Length > 0;
         string err = Settings.LoadError;
-        sb.AppendLine("Settings file: " + (err == null ? "read OK" : "PROBLEM — " + err));
+        sb.AppendLine("Settings file: " + (err == null ? "read OK" : "PROBLEM - " + err));
         if (err != null)
         {
             // File names only (never contents), to catch things like settings.config.txt
@@ -77,7 +77,7 @@ public class CheckHandler : IHttpHandler
         }
         catch (Exception e)
         {
-            sb.AppendLine("Database: FAILED — " + e.Message);
+            sb.AppendLine("Database: FAILED - " + e.Message);
         }
         try
         {

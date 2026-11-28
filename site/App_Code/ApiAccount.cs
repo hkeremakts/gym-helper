@@ -22,7 +22,7 @@ public static partial class Api
     static string CleanUsername(string u)
     {
         u = (u ?? "").Trim();
-        if (!Auth.ValidUsername(u)) throw new ApiException("A username has 3–24 characters: letters, digits, dot, underscore or hyphen.");
+        if (!Auth.ValidUsername(u)) throw new ApiException("A username has 3\u201324 characters: letters, digits, dot, underscore or hyphen.");
         return u;
     }
 

@@ -49,13 +49,13 @@ public static class Settings
                     XmlAttribute k = n.Attributes["key"], v = n.Attributes["value"];
                     if (k != null && v != null) fresh[k.Value.Trim()] = v.Value.Trim();
                 }
-                loadError = fresh.Count == 0 ? "The file has no <add key=\"…\" value=\"…\" /> lines." : null;
+                loadError = fresh.Count == 0 ? "The file has no <add key=\"...\" value=\"...\" /> lines." : null;
             }
             catch (XmlException e)
             {
                 // Position only, never the content. The usual cause is & < or " inside a value.
                 loadError = string.Format(CultureInfo.InvariantCulture,
-                    "The file is not valid XML (line {0}, position {1}). A value probably contains & < or \" — write & as &amp; < as &lt; and \" as &quot;.",
+                    "The file is not valid XML (line {0}, position {1}). A value probably contains & < or \" - write & as &amp; < as &lt; and \" as &quot;.",
                     e.LineNumber, e.LinePosition);
             }
             catch (Exception e)
