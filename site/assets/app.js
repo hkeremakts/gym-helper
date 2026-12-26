@@ -271,17 +271,19 @@
     var s = String(Math.round(Number(n) * 100) / 100);
     return lang === 'tr' ? s.replace('.', ',') : s;
   }
-  // Rest / duration: seconds or m:ss.
+  // Duration: typed as plain seconds ("60", "60 sn", "60 sec"); old-style m:ss is still understood.
   function parseSecs(v) {
     if (v == null) return null;
-    var s = String(v).trim();
+    var s = String(v).trim().toLowerCase().replace(/\s*(saniye|seconds?|secs?|sn|s)\.?$/, '').trim();
     if (s === '') return null;
     var m = /^(\d+):(\d{1,2})$/.exec(s);
     if (m) return +m[1] * 60 + +m[2];
     var n = parseNum(s);
     return isNaN(n) ? NaN : Math.round(n);
   }
-  function fmtSecs(n) { if (n == null || n === '') return ''; n = +n; return Math.floor(n / 60) + ':' + pad(n % 60); }
+  // Seconds as a plain number for input boxes ("60"), and with the unit for reading ("60 sn" / "60 sec").
+  function fmtSecs(n) { if (n == null || n === '') return ''; return String(Math.round(+n)); }
+  function secText(n) { return n == null || n === '' ? '' : fmtSecs(n) + ' ' + t('sec'); }
 
   function toast(msg, isError) {
     var el = $('#toast');
@@ -518,7 +520,7 @@
       if (cur && cur.head === head && !opts.splitEach) cur.items.push(item);
       else { cur = { head: head, items: [item] }; parts.push(cur); }
     });
-    if (kind === 2) return parts.map(function (p) { return p.items[0]; }).join(', ');
+    if (kind === 2) return parts.length ? parts.map(function (p) { return p.items[0]; }).join(', ') + ' ' + t('sec') : '';
     return parts.map(function (p) { return (p.head != null ? p.head + ' × ' : '× ') + p.items.join(', '); }).join(', ');
   }
 
@@ -813,7 +815,7 @@
     var prev = ex.last && ex.last.sets;
     if (!prev || !prev.length) return '';
     var p = prev[Math.min(si, prev.length - 1)];
-    if (key === 'durationSec') return p.durationSec == null ? '' : fmtSecs(p.durationSec);
+    if (key === 'durationSec') return p.durationSec == null ? '' : secText(p.durationSec);
     return p[key] == null ? '' : fmt(p[key]);
   }
 
@@ -1106,7 +1108,7 @@
     main.appendChild(renderBodyWeight(d.bodyWeight || {}));
     var rows = d.exercises.map(function (e) {
       var b = e.best || {}, best;
-      if (e.kind === 2) best = b.durationSec != null ? fmtSecs(b.durationSec) : '—';
+      if (e.kind === 2) best = b.durationSec != null ? secText(b.durationSec) : '—';
       else if (b.weightKg != null) best = fmt(b.weightKg) + ' × ' + fmt(b.reps);
       else best = b.reps != null ? '× ' + fmt(b.reps) : '—';
       var wt = e.firstWeightKg != null ? fmt(e.firstWeightKg) + ' → ' + fmt(e.latestWeightKg) : '—';
