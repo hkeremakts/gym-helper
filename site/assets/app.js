@@ -67,7 +67,7 @@
       copy_link: 'Bağlantıyı kopyala', link_copied: 'Bağlantı kopyalandı', valid_until: '{when} kadar geçerli',
       sessions: 'Giriş yapılmış cihazlar', logout: 'Çıkış yap', logout_all: 'Her yerden çıkış yap', logout_all_q: 'Bu cihaz dahil tüm cihazlardan çıkış yapılsın mı?', logout_q: 'Bu cihazda çıkış yapılsın mı? Tekrar girmek için kullanıcı adın ve PIN’in gerekecek.',
       sec_users: 'Kullanıcılar', invite_btn: '+ Davet bağlantısı', invite_help: 'Bağlantıyı davet ettiğin kişiye gönder. 7 gün geçerli, tek kullanımlık.',
-      pending_invites: 'Bekleyen davetler', revoke: 'İptal et', no_username: '(kullanıcı adı seçilmedi)', owner_tag: 'sahip', user_workouts: '{n} antrenman', login_wrong: 'Kullanıcı adı ya da PIN yanlış.', make_template: 'Bunu şablon yap', tpl_create: 'Şablonu oluştur', make_template_help: 'Bu antrenmandaki hareketler yeni bir şablon olur; bu antrenman da o şablonla kaydedilir.', tpl_made: '“{name}” şablonu oluşturuldu', tpl_name_taken: 'Bu isimde bir şablon zaten var.', ai_in_n: '{n} antrenmanda', ai_keep_each: 'Her birini ayrı, kendi hareketim olarak bırak', login_locked: 'Çok fazla yanlış PIN. {n} dakika sonra tekrar dene.',
+      pending_invites: 'Bekleyen davetler', revoke: 'İptal et', no_username: '(kullanıcı adı seçilmedi)', owner_tag: 'sahip', user_workouts: '{n} antrenman', login_wrong: 'Kullanıcı adı ya da PIN yanlış.', make_template: 'Bunu şablon yap', update_template: '“{name}” şablonunu güncelle', tpl_diff_order: 'sıra değişti', tpl_diff_added: 'eklenecek: {names}', tpl_diff_removed: 'çıkarılacak: {names}', tpl_updated: '“{name}” şablonu güncellendi', tpl_create: 'Şablonu oluştur', make_template_help: 'Bu antrenmandaki hareketler yeni bir şablon olur; bu antrenman da o şablonla kaydedilir.', tpl_made: '“{name}” şablonu oluşturuldu', tpl_name_taken: 'Bu isimde bir şablon zaten var.', ai_in_n: '{n} antrenmanda', ai_keep_each: 'Her birini ayrı, kendi hareketim olarak bırak', login_locked: 'Çok fazla yanlış PIN. {n} dakika sonra tekrar dene.',
       locked_warn: 'Çok fazla yanlış PIN denemesi', unlock: 'Kilidi aç', recovery: 'Kurtarma bağlantısı',
       recovery_help: 'Bu bağlantıyı {u} kişisine gönder: yeni cihazında hesabına girer. 7 gün geçerli.', created: 'oluşturuldu {when}',
       ai_import: 'Geçmişini içe aktar (yapay zekâ ile)', restore_title: 'Dosyadan içe aktar', ai_title: 'Geçmişini içe aktar',
@@ -147,7 +147,7 @@
       copy_link: 'Copy link', link_copied: 'Link copied', valid_until: 'valid until {when}',
       sessions: 'Logged-in devices', logout: 'Log out', logout_all: 'Log out everywhere', logout_all_q: 'Log out on all devices, including this one?', logout_q: 'Log out on this device? You’ll need your username and PIN to get back in.',
       sec_users: 'Users', invite_btn: '+ Invite link', invite_help: 'Send the link to the person you invite. Valid 7 days, works once.',
-      pending_invites: 'Pending invites', revoke: 'Revoke', no_username: '(no username yet)', owner_tag: 'owner', user_workouts: '{n} workouts', login_wrong: 'Username or PIN is wrong.', make_template: 'Make this a template', tpl_create: 'Create template', make_template_help: 'The exercises in this workout become a new template, and this workout is saved under it.', tpl_made: 'Template “{name}” created', tpl_name_taken: 'A template with this name already exists.', ai_in_n: 'in {n} workouts', ai_keep_each: 'Keep each as my own, separate exercise', login_locked: 'Too many wrong PINs. Try again in {n} minutes.',
+      pending_invites: 'Pending invites', revoke: 'Revoke', no_username: '(no username yet)', owner_tag: 'owner', user_workouts: '{n} workouts', login_wrong: 'Username or PIN is wrong.', make_template: 'Make this a template', update_template: 'Update template “{name}”', tpl_diff_order: 'order changed', tpl_diff_added: 'adds: {names}', tpl_diff_removed: 'removes: {names}', tpl_updated: 'Template “{name}” updated', tpl_create: 'Create template', make_template_help: 'The exercises in this workout become a new template, and this workout is saved under it.', tpl_made: 'Template “{name}” created', tpl_name_taken: 'A template with this name already exists.', ai_in_n: 'in {n} workouts', ai_keep_each: 'Keep each as my own, separate exercise', login_locked: 'Too many wrong PINs. Try again in {n} minutes.',
       locked_warn: 'Too many wrong PIN attempts', unlock: 'Unlock', recovery: 'Recovery link',
       recovery_help: 'Send this link to {u}: it logs their new device into their account. Valid 7 days.', created: 'created {when}',
       ai_import: 'Import your history (with AI)', restore_title: 'Import from file', ai_title: 'Import your history',
@@ -714,7 +714,66 @@
     saveBtn.addEventListener('click', function () { saveBtn.disabled = true; saveWorkout().then(function () { saveBtn.disabled = false; }); });
     main.appendChild(h('div', { class: 'section' }, saveBtn));
     if (!d.templateId && !d.editing && d.exercises.length) main.appendChild(renderMakeTemplate());
+    var diff = !d.editing && d.templateId ? templateDiff(d) : null;
+    if (diff) main.appendChild(renderUpdateTemplate(diff));
     main.appendChild(renderDiscard());
+  }
+
+  // Exercises typed as new names (or added offline) have no id yet; create them first.
+  function ensureDraftExerciseIds(d) {
+    var chain = Promise.resolve();
+    d.exercises.forEach(function (ex) {
+      if (ex.exerciseId) return;
+      chain = chain.then(function () {
+        return api('exercise-save', null, { name: ex.name, kind: ex.kind, catalogId: ex.catalogId || null }).then(function (r) { ex.exerciseId = r.id; saveDraftNow(); });
+      });
+    });
+    return chain.then(function () {
+      var ids = [];
+      d.exercises.forEach(function (ex) { if (ids.indexOf(ex.exerciseId) < 0) ids.push(ex.exerciseId); });
+      return ids;
+    });
+  }
+
+  // How today's exercise list differs from the template it was started from; null when it matches.
+  function templateDiff(d) {
+    var tpl = templates().filter(function (x) { return x.id === d.templateId; })[0];
+    if (!tpl || !d.exercises.length) return null;
+    var cur = [], seen = {};
+    d.exercises.forEach(function (ex) {
+      var key = ex.exerciseId ? 'i' + ex.exerciseId : 'n' + ex.name.toLocaleLowerCase();
+      if (!seen[key]) { seen[key] = 1; cur.push({ key: key, id: ex.exerciseId, name: ex.name }); }
+    });
+    var tplKeys = tpl.exerciseIds.map(function (id) { return 'i' + id; });
+    var added = cur.filter(function (c) { return tplKeys.indexOf(c.key) < 0; });
+    var removed = tpl.exerciseIds.filter(function (id) { return !seen['i' + id]; });
+    var inBoth = cur.filter(function (c) { return tplKeys.indexOf(c.key) >= 0; }).map(function (c) { return c.key; });
+    var tplOrder = tplKeys.filter(function (k) { return inBoth.indexOf(k) >= 0; });
+    var moved = inBoth.join() !== tplOrder.join();
+    if (!added.length && !removed.length && !moved) return null;
+    return { tpl: tpl, moved: moved, added: added.map(function (c) { return c.name; }), removed: removed.map(function (id) { return nameOf(id, '?'); }) };
+  }
+
+  // "Update template" at the end of a template workout whose exercises or order were changed.
+  function renderUpdateTemplate(diff) {
+    var d = S.draft;
+    var parts = [];
+    if (diff.moved) parts.push(t('tpl_diff_order'));
+    if (diff.added.length) parts.push(t('tpl_diff_added', { names: diff.added.join(', ') }));
+    if (diff.removed.length) parts.push(t('tpl_diff_removed', { names: diff.removed.join(', ') }));
+    var line = parts.join(' · ');
+    var btn = h('button', { class: 'btn block', type: 'button' }, t('update_template', { name: diff.tpl.name }));
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      ensureDraftExerciseIds(d).then(function (ids) {
+        return api('template-save', null, { id: diff.tpl.id, name: diff.tpl.name, exerciseIds: ids });
+      }).then(function () {
+        toast(t('tpl_updated', { name: diff.tpl.name }));
+        return refreshStart();
+      }).then(render).catch(function (e) { btn.disabled = false; fail(e); });
+    });
+    return h('div', { class: 'section stack' }, btn,
+      h('p', { class: 'muted small', style: 'margin:0;text-align:center', text: line.charAt(0).toLocaleUpperCase() + line.slice(1) }));
   }
 
   // "Make this a template" at the end of a workout without a template: its exercises become a new template,
@@ -733,17 +792,7 @@
       if (!name) { nameIn.focus(); return; }
       if (templates().some(function (x) { return x.name.toLocaleLowerCase() === name.toLocaleLowerCase(); })) { toast(t('tpl_name_taken'), true); nameIn.focus(); return; }
       ok.disabled = true;
-      // Exercises typed as new names (or added offline) get their id first.
-      var chain = Promise.resolve();
-      d.exercises.forEach(function (ex) {
-        if (ex.exerciseId) return;
-        chain = chain.then(function () {
-          return api('exercise-save', null, { name: ex.name, kind: ex.kind, catalogId: ex.catalogId || null }).then(function (r) { ex.exerciseId = r.id; });
-        });
-      });
-      chain.then(function () {
-        var ids = [];
-        d.exercises.forEach(function (ex) { if (ids.indexOf(ex.exerciseId) < 0) ids.push(ex.exerciseId); });
+      ensureDraftExerciseIds(d).then(function (ids) {
         return api('template-save', null, { name: name, exerciseIds: ids });
       }).then(function (r) {
         d.templateId = r.id; d.templateName = name; S.makeTpl = false; saveDraftNow();
